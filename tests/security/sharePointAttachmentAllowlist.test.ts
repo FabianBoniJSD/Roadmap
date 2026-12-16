@@ -39,3 +39,22 @@ test('the SharePoint proxy preserves binary upload bytes and enforces its limit'
     message: 'sharepoint-proxy-body-too-large',
   });
 });
+
+test('SharePoint accepts escaped apostrophes and compact document library paths only in scope', () => {
+  for (const library of ['Roadmap Documents', 'RoadmapDocuments']) {
+    const root = '/sites/test/' + library + '/42';
+    assert.ok(
+      isAllowedPath(
+        `/_api/web/GetFolderByServerRelativeUrl('${root}')/Files/add(url='O''Brien.pdf',overwrite=false)`,
+        'POST'
+      )
+    );
+    assert.ok(isAllowedPath(`/_api/web/GetFileByServerRelativeUrl('${root}/O''Brien.pdf')/$value`));
+  }
+  for (const path of ['Other/42', 'Roadmap Documents Other/42', 'RoadmapDocuments/../Other']) {
+    assert.equal(
+      isAllowedPath(`/_api/web/GetFolderByServerRelativeUrl('/sites/test/${path}')/Files`),
+      false
+    );
+  }
+});

@@ -8,7 +8,12 @@ import JSDoITLoader from '@/components/JSDoITLoader';
 import RichTextContent from '@/components/RichTextContent';
 import SiteHeader from '@/components/SiteHeader';
 import { Project, TeamMember } from '@/types';
-import { hasAdminAccessToCurrentInstance, hasValidAdminSession } from '@/utils/auth';
+import { buildAttachmentDownloadUrl } from '@/utils/attachmentUrls';
+import {
+  buildInstanceAwareUrl,
+  hasAdminAccessToCurrentInstance,
+  hasValidAdminSession,
+} from '@/utils/auth';
 import { INSTANCE_QUERY_PARAM } from '@/utils/instanceConfig';
 import { extractAdminSessionFromHeaders } from '@/utils/apiAuth';
 import { setInstanceCookieHeader } from '@/utils/instanceConfig';
@@ -117,17 +122,6 @@ const ProjectDetailPage: FC<{ accessDenied?: boolean }> = ({ accessDenied }) => 
   const [memberImageErrors, setMemberImageErrors] = useState<Record<number, boolean>>({});
   const fetchRequestIdRef = useRef(0);
 
-  const buildAttachmentDownloadUrl = (projectId: string, documentId: string) => {
-    const base = `/api/attachments/${encodeURIComponent(projectId)}/download?documentId=${encodeURIComponent(
-      documentId
-    )}`;
-    const q = router.query?.[INSTANCE_QUERY_PARAM];
-    if (typeof q === 'string' && q) {
-      return `${base}&${INSTANCE_QUERY_PARAM}=${encodeURIComponent(q)}`;
-    }
-    return base;
-  };
-
   useEffect(() => {
     setAccessDeniedState(Boolean(accessDenied));
   }, [accessDenied]);
@@ -140,9 +134,7 @@ const ProjectDetailPage: FC<{ accessDenied?: boolean }> = ({ accessDenied }) => 
       try {
         setLoading(true);
 
-        const projectUrl = instanceSlug
-          ? `/api/projects/${encodeURIComponent(String(id))}?${INSTANCE_QUERY_PARAM}=${encodeURIComponent(instanceSlug)}`
-          : `/api/projects/${encodeURIComponent(String(id))}`;
+        const projectUrl = buildInstanceAwareUrl(`/api/projects/${encodeURIComponent(String(id))}`);
 
         const projectResp = await fetch(projectUrl, {
           credentials: 'same-origin',
@@ -184,9 +176,9 @@ const ProjectDetailPage: FC<{ accessDenied?: boolean }> = ({ accessDenied }) => 
           return;
         }
 
-        const attachmentsUrl = instanceSlug
-          ? `/api/attachments/${encodeURIComponent(String(id))}?${INSTANCE_QUERY_PARAM}=${encodeURIComponent(instanceSlug)}`
-          : `/api/attachments/${encodeURIComponent(String(id))}`;
+        const attachmentsUrl = buildInstanceAwareUrl(
+          `/api/attachments/${encodeURIComponent(String(id))}`
+        );
 
         try {
           const attResp = await fetch(attachmentsUrl, {

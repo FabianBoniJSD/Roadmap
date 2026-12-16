@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Project, Category, InstanceBadgeOption, ProjectLink, TeamMember } from '../types';
+import { normalizeAllowedExternalUrl } from '@/utils/safeUrl';
 const uuidv4 = (): string => crypto.randomUUID();
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -180,6 +181,7 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
   const [links, setLinks] = useState<ProjectLink[]>(initialProject?.links || []);
   const [newLinkTitle, setNewLinkTitle] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
+  const normalizedLinkUrl = normalizeAllowedExternalUrl(newLinkUrl);
 
   // Felder-Verwaltung
   const [selectedFields, setSelectedFields] = useState<string[]>(() => {
@@ -337,11 +339,11 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
 
   // Link hinzufügen
   const addLink = () => {
-    if (newLinkTitle.trim() && newLinkUrl.trim()) {
+    if (newLinkTitle.trim() && normalizedLinkUrl) {
       const newLink: ProjectLink = {
         id: uuidv4(),
         title: newLinkTitle.trim(),
-        url: newLinkUrl.trim(),
+        url: normalizedLinkUrl,
       };
 
       setLinks([...links, newLink]);
@@ -1065,13 +1067,18 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
                     onChange={(e) => setNewLinkUrl(e.target.value)}
                     className="w-full rounded-2xl border border-slate-800/70 bg-slate-950 px-4 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-sky-400 focus:ring-2 focus:ring-sky-400/30"
                   />
+                  {newLinkUrl.trim() && !normalizedLinkUrl && (
+                    <p className="mt-1 text-sm text-rose-300" role="alert">
+                      Bitte eine gültige URL mit https://, http:// oder mailto: eingeben.
+                    </p>
+                  )}
                 </div>
                 <div className="md:col-span-1">
                   <button
                     type="button"
                     onClick={addLink}
                     className="flex w-full items-center justify-center rounded-full bg-sky-500 px-4 py-2 text-white transition hover:bg-sky-400 disabled:opacity-60"
-                    disabled={!newLinkTitle.trim() || !newLinkUrl.trim()}
+                    disabled={!newLinkTitle.trim() || !normalizedLinkUrl}
                   >
                     <FaPlus />
                   </button>
@@ -1348,13 +1355,18 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
                   onChange={(e) => setNewLinkUrl(e.target.value)}
                   className="w-full rounded-2xl border border-slate-800/70 bg-slate-950 px-4 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-sky-400 focus:ring-2 focus:ring-sky-400/30"
                 />
+                {newLinkUrl.trim() && !normalizedLinkUrl && (
+                  <p className="mt-1 text-sm text-rose-300" role="alert">
+                    Bitte eine gültige URL mit https://, http:// oder mailto: eingeben.
+                  </p>
+                )}
               </div>
               <div className="md:col-span-1">
                 <button
                   type="button"
                   onClick={addLink}
                   className="flex w-full items-center justify-center rounded-full bg-sky-500 px-4 py-2 text-white transition hover:bg-sky-400 disabled:opacity-60"
-                  disabled={!newLinkTitle.trim() || !newLinkUrl.trim()}
+                  disabled={!newLinkTitle.trim() || !normalizedLinkUrl}
                 >
                   <FaPlus />
                 </button>

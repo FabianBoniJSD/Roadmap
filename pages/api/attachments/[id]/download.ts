@@ -17,7 +17,7 @@ import {
 } from '@/utils/attachmentDocuments';
 import { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
-import { getInternalApiBaseUrl } from '@/utils/internalApiBaseUrl';
+import { getInternalSharePointBaseUrl } from '@/utils/internalApiBaseUrl';
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : null;
@@ -30,8 +30,7 @@ type LibraryFile = { FileName: string; ServerRelativeUrl: string };
 
 const buildServerRelativeUrl = (folderUrl: string, fileName: string): string => {
   const normalizedFolder = folderUrl.replace(/\/$/, '');
-  const encodedName = encodeURIComponent(fileName).replace(/%2F/g, '/');
-  return `${normalizedFolder}/${encodedName}`;
+  return `${normalizedFolder}/${fileName}`;
 };
 
 const findFileByDocumentId = (
@@ -222,7 +221,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(404).json({ error: 'Project not found in this roadmap instance' });
     }
 
-    const baseUrl = getInternalApiBaseUrl();
+    const baseUrl = getInternalSharePointBaseUrl();
 
     const withSlug = (rawUrl: string) => {
       try {
@@ -241,11 +240,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       h.set('x-roadmap-instance', instance!.slug);
       if (forwardedHeaders.authorization) h.set('authorization', forwardedHeaders.authorization);
       if (forwardedHeaders.cookie) h.set('cookie', forwardedHeaders.cookie);
-      try {
-        h.set('origin', new URL(baseUrl).origin);
-      } catch {
-        /* baseUrl was already validated by URL construction below */
-      }
       const cookieValue = `${INSTANCE_COOKIE_NAME}=${instance!.slug}`;
       const existingCookie = h.get('cookie');
       if (existingCookie) {
@@ -267,7 +261,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     );
 
     const encodedTitle = encodeURIComponent(libraryTitle);
-    const listInfoUrl = `${baseUrl}/api/sharepoint/_api/web/lists/getByTitle('${encodedTitle}')?$select=RootFolder/ServerRelativeUrl&$expand=RootFolder`;
+    const listInfoUrl = `${baseUrl}/_api/web/lists/getByTitle('${encodedTitle}')?$select=RootFolder/ServerRelativeUrl&$expand=RootFolder`;
     const rootResp = await fetch(withSlug(listInfoUrl), {
       headers: attachHeaders({ Accept: 'application/json;odata=nometadata' }),
     });
@@ -295,9 +289,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const fileFolderUrl = `${rootFolderUrl.replace(/\/$/, '')}/${encodeURIComponent(projectId)}`;
     const listUrl = withSlug(
-      `${baseUrl}/api/sharepoint/_api/web/GetFolderByServerRelativeUrl('${encodeURI(
-        fileFolderUrl
-      ).replace(/'/g, "''")}')/Files?$select=Name,ServerRelativeUrl`
+      `${baseUrl}/_api/web/GetFolderByServerRelativeUrl('${encodeURI(fileFolderUrl).replace(
+        /'/g,
+        "''"
+      )}')/Files?$select=Name,ServerRelativeUrl`
     );
 
     let listResp = await fetch(listUrl, {
@@ -328,9 +323,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const encodedServerRelative = encodeURI(String(match.ServerRelativeUrl)).replace(/'/g, "''");
     const fileResp = await fetch(
-      withSlug(
-        `${baseUrl}/api/sharepoint/_api/web/GetFileByServerRelativeUrl('${encodedServerRelative}')/$value`
-      ),
+      withSlug(`${baseUrl}/_api/web/GetFileByServerRelativeUrl('${encodedServerRelative}')/$value`),
       {
         headers: attachHeaders({
           Accept: '*/*',

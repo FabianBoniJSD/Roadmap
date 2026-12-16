@@ -12,9 +12,9 @@ import { SHAREPOINT_LIST_DEFINITIONS } from '@/utils/sharePointLists';
 import { buildInstanceAwareUrl } from '@/utils/auth';
 import { INSTANCE_COOKIE_NAME, INSTANCE_QUERY_PARAM } from '@/utils/instanceConfig';
 import { prefixBasePath } from '@/utils/nextBasePath';
-import { normalizeAllowedExternalUrl } from '@/utils/safeUrl';
+import { normalizeAllowedExternalUrl, requireAllowedExternalUrl } from '@/utils/safeUrl';
 import { escapeODataStringLiteral } from '@/utils/odata';
-import { getInternalApiBaseUrl } from '@/utils/internalApiBaseUrl';
+import { getInternalApiBaseUrl, getInternalSharePointBaseUrl } from '@/utils/internalApiBaseUrl';
 import {
   buildSharePointPeoplePickerRequest,
   parseSharePointPeoplePickerResponse,
@@ -73,6 +73,29 @@ const getRequestHeadersContextStorage =
     requestHeadersContextStorage = new ctor();
     return requestHeadersContextStorage;
   };
+
+const readProjectUrl = (value: unknown) =>
+  normalizeAllowedExternalUrl(
+    value && typeof value === 'object' && 'Url' in value ? value.Url : value
+  );
+
+const readProjectLinks = (data: any): ProjectLink[] => {
+  const items = data?.value ?? data?.d?.results;
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((item) => {
+    const url = readProjectUrl(item?.Url);
+    const id = item?.Id ?? item?.ID;
+    if (!url || id == null) return [];
+    return [
+      {
+        id: String(id),
+        title: item.Title || item.Url?.Description || url,
+        url,
+        projectId: item.ProjectId,
+      },
+    ];
+  });
+};
 
 const SP_LISTS = {
   PROJECTS: 'Roadmap Projects',
@@ -260,8 +283,7 @@ class ClientDataService {
 
   private getWebUrl(): string {
     if (typeof window === 'undefined') {
-      const base = getInternalApiBaseUrl();
-      return base + prefixBasePath('/api/sharepoint');
+      return getInternalSharePointBaseUrl();
     }
     return prefixBasePath('/api/sharepoint');
   }
@@ -320,10 +342,6 @@ class ClientDataService {
     return url.includes('?')
       ? `${url}&${INSTANCE_QUERY_PARAM}=${encodeURIComponent(slug)}`
       : `${url}?${INSTANCE_QUERY_PARAM}=${encodeURIComponent(slug)}`;
-  }
-
-  private withClientInstanceQuery(url: string): string {
-    return this.withInstanceQuery(url, this.getClientInstanceSlugHint());
   }
 
   private buildPublicSharePointProxyUrl(path: string): string {
@@ -2401,22 +2419,7 @@ class ClientDataService {
         throw new Error(`Failed to fetch project links: ${response.statusText}`);
       }
 
-      const data = await response.json();
-      const items = data.value || [];
-
-      return items
-        .map((item: any) => {
-          const url = normalizeAllowedExternalUrl(item.Url);
-          return url
-            ? {
-                id: item.Id.toString(),
-                title: item.Title,
-                url,
-                projectId: item.ProjectId,
-              }
-            : null;
-        })
-        .filter((item: ProjectLink | null): item is ProjectLink => Boolean(item));
+      return readProjectLinks(await response.json());
     } catch (error) {
       console.error(`Error fetching links for project ${projectId}:`, error);
       return [];
@@ -2435,21 +2438,7 @@ class ClientDataService {
         headers: { Accept: 'application/json;odata=nometadata' },
       });
       if (!response.ok) return [];
-      const data = await response.json();
-      const items = data.value || [];
-      return items
-        .map((i: any) => {
-          const url = normalizeAllowedExternalUrl(i.Url);
-          return url
-            ? {
-                id: i.Id.toString(),
-                title: i.Title,
-                url,
-                projectId: i.ProjectId,
-              }
-            : null;
-        })
-        .filter((item: ProjectLink | null): item is ProjectLink => Boolean(item));
+      return readProjectLinks(await response.json());
     } catch {
       return [];
     }
@@ -2506,6 +2495,24 @@ class ClientDataService {
     }
   }
 
+  private async buildProjectLinkBody(listName: string, link: Omit<ProjectLink, 'id'>) {
+    const url = requireAllowedExternalUrl(link.url);
+    const [itemType, fields] = await Promise.all([
+      this.getListMetadata(listName),
+      this.getListFieldTypes(listName),
+    ]);
+    // Provisioned lists use a hyperlink field. Older lists can store plain text.
+    const textField = /^(text|note)$/i.test(fields.Url || '');
+    return {
+      __metadata: { type: itemType },
+      Title: link.title,
+      Url: textField
+        ? url
+        : { __metadata: { type: 'SP.FieldUrlValue' }, Url: url, Description: link.title },
+      ProjectId: link.projectId,
+    };
+  }
+
   async createProjectLink(link: Omit<ProjectLink, 'id'>): Promise<ProjectLink> {
     try {
       const webUrl = this.getWebUrl();
@@ -2518,34 +2525,7 @@ class ClientDataService {
       // Get request digest for write operations
       const requestDigest = await this.getRequestDigest();
 
-      // Get the correct metadata type
-      const itemType = await this.getListMetadata(resolvedLinks);
-
-      // SharePoint might expect ProjectId as a complex object if it's a lookup field
-      // We need to examine the actual structure required
-
-      // First, try to determine if ProjectId is a lookup field
-      const isLookupField = true; // We're assuming it's a lookup field based on the error
-
-      let requestBody;
-      if (isLookupField) {
-        // For lookup fields, we need to structure differently
-        requestBody = {
-          __metadata: { type: itemType },
-          Title: link.title,
-          Url: link.url,
-          // If ProjectId is a lookup field, SharePoint expects it in a different format
-          ProjectId: link.projectId, // Use ProjectId
-        };
-      } else {
-        // Original approach for non-lookup fields
-        requestBody = {
-          __metadata: { type: itemType },
-          Title: link.title,
-          Url: link.url,
-          ProjectId: link.projectId,
-        };
-      }
+      const requestBody = await this.buildProjectLinkBody(resolvedLinks, link);
 
       const response = await this.spFetch(endpoint, {
         method: 'POST',
@@ -2571,7 +2551,7 @@ class ClientDataService {
       return {
         id: (d?.Id ?? d?.ID ?? '').toString(),
         title: d?.Title || link.title,
-        url: d?.Url || link.url,
+        url: readProjectUrl(d?.Url) ?? requireAllowedExternalUrl(link.url),
         projectId: d?.ProjectId || link.projectId,
       };
     } catch (error) {
@@ -2592,8 +2572,7 @@ class ClientDataService {
       // Get request digest for write operations
       const requestDigest = await this.getRequestDigest();
 
-      // Get the correct metadata type
-      const itemType = await this.getListMetadata(resolvedLinks);
+      const requestBody = await this.buildProjectLinkBody(resolvedLinks, link);
 
       const response = await this.spFetch(endpoint, {
         method: 'POST',
@@ -2604,12 +2583,7 @@ class ClientDataService {
           'IF-MATCH': '*',
           'X-RequestDigest': requestDigest,
         },
-        body: JSON.stringify({
-          __metadata: { type: itemType },
-          Title: link.title,
-          Url: link.url,
-          ProjectId: link.projectId,
-        }),
+        body: JSON.stringify(requestBody),
         credentials: 'same-origin',
       });
 
@@ -4283,7 +4257,7 @@ class ClientDataService {
     projectId: string
   ): Promise<Array<{ DocumentId: string; FileName: string; ServerRelativeUrl: string }>> {
     try {
-      const url = this.withClientInstanceQuery(`/api/attachments/${encodeURIComponent(projectId)}`);
+      const url = buildInstanceAwareUrl(`/api/attachments/${encodeURIComponent(projectId)}`);
       const r = await this.spFetch(url, {
         headers: { Accept: 'application/json' },
       });
@@ -4298,9 +4272,9 @@ class ClientDataService {
   async uploadAttachment(
     projectId: string,
     file: File,
-    opts?: { onProgress?: (pct: number) => void; signal?: AbortSignal }
+    opts?: { onProgress?: (pct: number) => void; signal?: AbortSignal; maxBytes?: number }
   ): Promise<{ ok: boolean; error?: string; aborted?: boolean }> {
-    const maxSize = 100 * 1024 * 1024;
+    const maxSize = opts?.maxBytes;
     const allowed = [
       /\.pdf$/i,
       /\.docx?$/i,
@@ -4312,16 +4286,22 @@ class ClientDataService {
       /\.csv$/i,
       /\.zip$/i,
     ];
-    if (file.size > maxSize) return { ok: false, error: 'Datei ist zu groß (max. 100 MB)' };
+    if (maxSize && file.size > maxSize) {
+      return { ok: false, error: 'Die Datei überschreitet die maximale Dateigrösse.' };
+    }
     if (file.size <= 0) return { ok: false, error: 'Leere Dateien sind nicht erlaubt' };
     if (!allowed.some((rx) => rx.test(file.name)))
       return { ok: false, error: 'Dateityp nicht erlaubt' };
 
-    const directUpload = async () => {
-      const url = this.withClientInstanceQuery(
+    // The server must scan the entire file before it can be stored in SharePoint.
+    try {
+      const url = buildInstanceAwareUrl(
         `/api/attachments/${encodeURIComponent(projectId)}?name=${encodeURIComponent(file.name)}&totalSize=${file.size}`
       );
       await new Promise<void>((resolve, reject) => {
+        const { signal } = opts || {};
+        const aborted = () => reject(new DOMException('Aborted', 'AbortError'));
+        if (signal?.aborted) return aborted();
         const xhr = new XMLHttpRequest();
         xhr.open('POST', url, true);
         xhr.setRequestHeader('Content-Type', 'application/octet-stream');
@@ -4331,115 +4311,24 @@ class ClientDataService {
             opts.onProgress(pct);
           }
         };
-        let aborted = false;
-        const onAbort = () => {
-          aborted = true;
-          try {
-            xhr.abort();
-          } catch {}
-        };
-        if (opts?.signal) {
-          if (opts.signal.aborted) onAbort();
-          else opts.signal.addEventListener('abort', onAbort);
-        }
+        const onAbort = () => xhr.abort();
+        signal?.addEventListener('abort', onAbort, { once: true });
+        xhr.onloadend = () => signal?.removeEventListener('abort', onAbort);
+        xhr.onabort = aborted;
+        xhr.onerror = () => reject(new Error('Netzwerkfehler beim Upload'));
         xhr.onload = () => {
-          if (opts?.signal) opts.signal.removeEventListener('abort', onAbort);
-          if (aborted) return reject(new DOMException('Aborted', 'AbortError'));
           if (xhr.status >= 200 && xhr.status < 300) return resolve();
-          const text = xhr.responseText || `Upload failed (${xhr.status})`;
-          reject(new Error(text));
-        };
-        xhr.onerror = () => {
-          if (opts?.signal) opts.signal.removeEventListener('abort', onAbort);
-          if (aborted) return reject(new DOMException('Aborted', 'AbortError'));
-          reject(new Error('Netzwerkfehler beim Upload'));
+          let message = 'Upload fehlgeschlagen (' + xhr.status + ')';
+          try {
+            const payload = JSON.parse(xhr.responseText);
+            if (typeof payload?.error === 'string') message = payload.error;
+          } catch {
+            // A reverse proxy can return an HTML error page.
+          }
+          reject(new Error(message));
         };
         xhr.send(file);
       });
-    };
-
-    const chunkedUpload = async () => {
-      const chunkSize = 512 * 1024; // Keep chunks below common reverse-proxy body limits.
-      const uploadId =
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
-              const random = Math.floor(Math.random() * 16);
-              const value = character === 'x' ? random : (random & 0x3) | 0x8;
-              return value.toString(16);
-            });
-
-      const sendChunk = async (params: {
-        action: 'start' | 'continue' | 'finish';
-        startOffset: number;
-        blob: Blob;
-      }) => {
-        const query =
-          `?name=${encodeURIComponent(file.name)}` +
-          `&chunked=1&action=${params.action}` +
-          `&uploadId=${encodeURIComponent(uploadId)}` +
-          `&offset=${params.startOffset}` +
-          `&totalSize=${file.size}`;
-        const url = this.withClientInstanceQuery(
-          `/api/attachments/${encodeURIComponent(projectId)}${query}`
-        );
-
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/octet-stream', Accept: 'application/json' },
-          body: params.blob,
-          signal: opts?.signal,
-        });
-
-        const payload = await response.json().catch(() => null);
-        if (!response.ok) {
-          const detail =
-            (payload && typeof payload === 'object' && 'body' in payload && payload.body) ||
-            (payload && typeof payload === 'object' && 'error' in payload && payload.error) ||
-            `Upload failed (${response.status})`;
-          throw new Error(String(detail));
-        }
-
-        return payload;
-      };
-
-      const total = file.size;
-      const chunks = Math.ceil(total / chunkSize);
-      let offset = 0;
-
-      if (chunks === 1) {
-        await directUpload();
-        return;
-      }
-
-      for (let index = 0; index < chunks; index += 1) {
-        const start = offset;
-        const end = Math.min(start + chunkSize, total);
-        const action = index === 0 ? 'start' : index === chunks - 1 ? 'finish' : 'continue';
-        const blob = file.slice(start, end);
-        const payload = await sendChunk({ action, startOffset: start, blob });
-
-        const nextOffsetRaw =
-          payload && typeof payload === 'object' && 'nextOffset' in payload
-            ? (payload as { nextOffset?: unknown }).nextOffset
-            : undefined;
-        const nextOffset =
-          typeof nextOffsetRaw === 'number' && Number.isFinite(nextOffsetRaw) ? nextOffsetRaw : end;
-        offset = Math.max(end, nextOffset);
-
-        if (opts?.onProgress) {
-          opts.onProgress(Math.min(100, Math.round((offset / total) * 100)));
-        }
-      }
-    };
-
-    try {
-      // Keep very small files on the simple endpoint and route larger payloads through chunk upload.
-      if (file.size <= 256 * 1024) {
-        await directUpload();
-      } else {
-        await chunkedUpload();
-      }
       return { ok: true };
     } catch (e: any) {
       if (e?.name === 'AbortError')
@@ -4449,7 +4338,7 @@ class ClientDataService {
   }
 
   async deleteAttachment(projectId: string, documentId: string): Promise<boolean> {
-    const url = this.withClientInstanceQuery(
+    const url = buildInstanceAwareUrl(
       `/api/attachments/${encodeURIComponent(projectId)}?documentId=${encodeURIComponent(documentId)}`
     );
     try {

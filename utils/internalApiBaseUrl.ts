@@ -1,3 +1,5 @@
+import { resolveNextBasePath } from './nextBasePath';
+
 const normalizeInternalBaseUrl = (raw: string): string => {
   const parsed = new URL(raw);
   if (!['http:', 'https:'].includes(parsed.protocol)) {
@@ -17,4 +19,11 @@ export const getInternalApiBaseUrl = (): string => {
   }
   const port = /^\d{1,5}$/.test(process.env.PORT || '') ? process.env.PORT : '3000';
   return `http://127.0.0.1:${port}`;
+};
+
+export const getInternalSharePointBaseUrl = (): string => {
+  const base = getInternalApiBaseUrl();
+  const basePath = resolveNextBasePath();
+  const prefix = new URL(base).pathname.endsWith(basePath) ? '' : basePath;
+  return base + prefix + '/api/sharepoint';
 };

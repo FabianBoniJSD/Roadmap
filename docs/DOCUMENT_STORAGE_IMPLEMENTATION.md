@@ -48,20 +48,14 @@ Die API liefert pro Datei:
 
 ## Upload
 
-- Kleine Dateien bis 256 KB werden direkt hochgeladen.
-- Größere Dateien werden in 512-KB-Blöcken über SharePoints `StartUpload`, `ContinueUpload` und
-  `FinishUpload` übertragen.
-- Der Attachment-Endpunkt und der SharePoint-Proxy verarbeiten Binärdaten unverändert als Raw
-  Body.
-- Dateigröße, Dateiname, Endung und die Signatur des ersten Dateiblocks werden serverseitig
-  geprüft.
+- Der Browser sendet jede Datei vollständig in einem Request. Der Attachment-Endpunkt prüft
+  Dateigröße, Dateiname, Endung und Dateisignatur und lässt die Datei vor dem Speichern von
+  ClamAV prüfen. Ohne erfolgreichen Scan wird der Upload abgelehnt.
+- Der Attachment-Endpunkt und der SharePoint-Proxy verarbeiten Binärdaten unverändert als Raw Body.
 - Erlaubt sind PDF, Word, Excel, PowerPoint, PNG, JPEG, Text, CSV und ZIP.
-- Das Standardlimit beträgt 100 MB und kann mit `ROADMAP_DOCUMENT_MAX_BYTES` reduziert werden.
-- Einzelne Proxy-Requests sind zusätzlich durch `SP_PROXY_MAX_BODY_BYTES` begrenzt.
-
-Die Signaturprüfung ist keine Malware-Erkennung. Ein Virenscanner beziehungsweise ein
-Quarantäne-Workflow muss bei entsprechendem Schutzbedarf zusätzlich auf SharePoint- oder
-Infrastrukturebene betrieben werden.
+- Das Standardlimit beträgt 25 MB (`ROADMAP_DOCUMENT_MAX_BYTES`). Für ganze Dateien müssen
+  auch das Limit des SharePoint-Proxys (`SP_PROXY_MAX_BODY_BYTES`, Standard 30 MB) und das
+  des vorgeschalteten Reverse-Proxys ausreichen.
 
 ## Download
 

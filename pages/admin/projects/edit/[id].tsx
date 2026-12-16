@@ -1,7 +1,5 @@
 import { useRouter } from 'next/router';
-import { forceServerSideRendering } from '@/utils/serverRendering';
-
-export const getServerSideProps = forceServerSideRendering;
+import { getAttachmentMaxBytes } from '@/utils/attachmentDocuments';
 import { useEffect, useRef, useState, type FC } from 'react';
 import AdminSubpageLayout from '@/components/AdminSubpageLayout';
 import JSDoITLoader from '@/components/JSDoITLoader';
@@ -9,6 +7,7 @@ import ProjectForm from '@/components/ProjectForm';
 import withAdminAuth from '@/components/withAdminAuth';
 import { Category, InstanceBadgeOption, Project, TeamMember } from '@/types';
 import { buildInstanceAwareUrl } from '@/utils/auth';
+import { buildAttachmentDownloadUrl } from '@/utils/attachmentUrls';
 import { clientDataService } from '@/utils/clientDataService';
 import { INSTANCE_QUERY_PARAM } from '@/utils/instanceConfig';
 import { parseMirroredProjectId } from '@/utils/instanceMirroring';
@@ -20,7 +19,11 @@ type Attachment = {
   ServerRelativeUrl: string;
 };
 
-const EditProjectPage: FC = () => {
+export const getServerSideProps = async () => ({
+  props: { attachmentMaxBytes: getAttachmentMaxBytes() },
+});
+
+const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxBytes }) => {
   const router = useRouter();
   const { id } = router.query;
   const instanceQuery = router.query?.[INSTANCE_QUERY_PARAM];
@@ -44,17 +47,6 @@ const EditProjectPage: FC = () => {
   const uploadAbortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const fetchRequestIdRef = useRef(0);
-
-  const buildAttachmentDownloadUrl = (projectId: string, documentId: string) => {
-    const base = `/api/attachments/${encodeURIComponent(projectId)}/download?documentId=${encodeURIComponent(
-      documentId
-    )}`;
-    const q = router.query?.[INSTANCE_QUERY_PARAM];
-    if (typeof q === 'string' && q) {
-      return `${base}&${INSTANCE_QUERY_PARAM}=${encodeURIComponent(q)}`;
-    }
-    return base;
-  };
 
   const refreshAttachments = async (projectId: string) => {
     try {
@@ -188,6 +180,7 @@ const EditProjectPage: FC = () => {
         const result = await clientDataService.uploadAttachment(projectId, file, {
           onProgress: (pct) => setUploadPct(pct),
           signal: controller.signal,
+          maxBytes: attachmentMaxBytes,
         });
 
         if (result.ok) {
@@ -338,7 +331,8 @@ const EditProjectPage: FC = () => {
         <h2 className="text-lg font-semibold text-white sm:text-xl">Anhänge verwalten</h2>
         <p className="text-sm text-slate-300">
           Laden Sie Dateien hoch oder entfernen Sie bestehende Dokumente. Unterstützte Formate: PDF,
-          Office, Bilder, ZIP (max. 100&nbsp;MB je Datei).
+          Office, Bilder, Text, CSV und ZIP (max. {attachmentMaxBytes / (1024 * 1024)}&nbsp;MB je
+          Datei).
         </p>
       </header>
 

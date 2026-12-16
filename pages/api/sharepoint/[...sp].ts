@@ -272,7 +272,9 @@ const isAllowedRoadmapAttachmentPath = (serverRelativePathRaw: string): boolean 
 
 const isAllowedRoadmapDocumentLibraryPath = (serverRelativePathRaw: string): boolean => {
   const decodedPath = decodeSharePointArg(serverRelativePathRaw).replace(/\\/g, '/').toLowerCase();
-  return decodedPath.includes('/roadmap documents');
+  const segments = decodedPath.split('/');
+  if (segments.includes('..') || segments.includes('.')) return false;
+  return segments.some((part) => part === 'roadmap documents' || part === 'roadmapdocuments');
 };
 
 // Allow /_api/contextinfo for digest retrieval
@@ -333,9 +335,9 @@ export function isAllowedPath(path: string, method = 'GET', trustedInternal = fa
   if (/^\/_api\/web\/getuserbyid\(\d+\)(?:\/groups)?$/i.test(cleaned)) return true;
 
   // Allow attachment operations by server-relative URL, but only inside whitelisted Roadmap list paths.
-  // Covers folder creation and chunked upload/download endpoints.
+  // OData string literals escape an apostrophe by doubling it.
   const folderByServerRelativeUrlMatch = cleaned.match(
-    /^\/\_api\/web\/GetFolderByServerRelativeUrl\('([^']+)'\)(?:(?:\/Folders\/add\('([^']+)'\))|\/Files)?$/i
+    /^\/_api\/web\/GetFolderByServerRelativeUrl\('((?:[^']|'')+)'\)(?:(?:\/Folders\/add\('([^']+)'\))|\/Files)?$/i
   );
   if (folderByServerRelativeUrlMatch?.[1]) {
     return (
@@ -345,7 +347,7 @@ export function isAllowedPath(path: string, method = 'GET', trustedInternal = fa
   }
 
   const folderFilesAddMatch = cleaned.match(
-    /^\/\_api\/web\/GetFolderByServerRelativeUrl\('([^']+)'\)\/Files\/add\(url='([^']+)',overwrite=(?:true|false)\)$/i
+    /^\/\_api\/web\/GetFolderByServerRelativeUrl\('((?:[^']|'')+)'\)\/Files\/add\(url='((?:[^'/]|'')+)',overwrite=(?:true|false)\)$/i
   );
   if (folderFilesAddMatch?.[1]) {
     return (
@@ -355,7 +357,7 @@ export function isAllowedPath(path: string, method = 'GET', trustedInternal = fa
   }
 
   const fileByServerRelativeUrlMatch = cleaned.match(
-    /^\/\_api\/web\/GetFileByServerRelativeUrl\('([^']+)'\)(?:\/(?:\$value|ListItemAllFields|StartUpload\([^)]*\)|ContinueUpload\([^)]*\)|FinishUpload\([^)]*\)))?$/i
+    /^\/\_api\/web\/GetFileByServerRelativeUrl\('((?:[^']|'')+)'\)(?:\/(?:\$value|ListItemAllFields|StartUpload\([^)]*\)|ContinueUpload\([^)]*\)|FinishUpload\([^)]*\)))?$/i
   );
   if (fileByServerRelativeUrlMatch?.[1]) {
     return (
