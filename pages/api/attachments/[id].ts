@@ -560,6 +560,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       return res.status(error.status).json({ error: error.message });
     }
     if (error instanceof MalwareScanError) {
+      if (error.status === 503) {
+        console.error('[api/attachments] scanner unavailable', { reason: error.reason });
+        return res.status(503).json({
+          error:
+            'Die Virenprüfung ist derzeit nicht erreichbar. Die Datei wurde nicht gespeichert. Bitte später erneut versuchen.',
+        });
+      }
       return res.status(error.status).json({ error: error.message });
     }
     console.error('[api/attachments] request failed', {

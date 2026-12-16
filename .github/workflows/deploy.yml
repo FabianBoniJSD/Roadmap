@@ -490,6 +490,9 @@ jobs:
           INTERNAL_API_SECRET: ${{ secrets.INTERNAL_API_SECRET }}
         run: yarn smoke:contextinfo
 
+      - name: Verify attachment scanning with a synthetic Word document
+        run: yarn smoke:clamav
+
       - name: Remove temporary dependency cache
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/yarn-cache"
