@@ -74,6 +74,7 @@ test('large attachments use one scan-ready request with the configured base path
     upload = {};
     onload!: () => void;
     status = 200;
+    responseText = JSON.stringify({ ok: true });
     open(method: string, path: string) {
       requests.push({ method, url: new URL(path, origin) });
     }

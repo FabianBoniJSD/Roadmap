@@ -9,6 +9,7 @@ import {
   TeamMember,
 } from '@/types';
 import { SHAREPOINT_LIST_DEFINITIONS } from '@/utils/sharePointLists';
+import { uploadAttachmentBytes } from '@/utils/attachmentUpload';
 import { buildInstanceAwareUrl } from '@/utils/auth';
 import { INSTANCE_COOKIE_NAME, INSTANCE_QUERY_PARAM } from '@/utils/instanceConfig';
 import { prefixBasePath } from '@/utils/nextBasePath';
@@ -4293,42 +4294,11 @@ class ClientDataService {
     if (!allowed.some((rx) => rx.test(file.name)))
       return { ok: false, error: 'Dateityp nicht erlaubt' };
 
-    // The server must scan the entire file before it can be stored in SharePoint.
     try {
       const url = buildInstanceAwareUrl(
         `/api/attachments/${encodeURIComponent(projectId)}?name=${encodeURIComponent(file.name)}&totalSize=${file.size}`
       );
-      await new Promise<void>((resolve, reject) => {
-        const { signal } = opts || {};
-        const aborted = () => reject(new DOMException('Aborted', 'AbortError'));
-        if (signal?.aborted) return aborted();
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', url, true);
-        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable && opts?.onProgress) {
-            const pct = Math.round((e.loaded / e.total) * 100);
-            opts.onProgress(pct);
-          }
-        };
-        const onAbort = () => xhr.abort();
-        signal?.addEventListener('abort', onAbort, { once: true });
-        xhr.onloadend = () => signal?.removeEventListener('abort', onAbort);
-        xhr.onabort = aborted;
-        xhr.onerror = () => reject(new Error('Netzwerkfehler beim Upload'));
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) return resolve();
-          let message = 'Upload fehlgeschlagen (' + xhr.status + ')';
-          try {
-            const payload = JSON.parse(xhr.responseText);
-            if (typeof payload?.error === 'string') message = payload.error;
-          } catch {
-            // A reverse proxy can return an HTML error page.
-          }
-          reject(new Error(message));
-        };
-        xhr.send(file);
-      });
+      await uploadAttachmentBytes(url, file, opts);
       return { ok: true };
     } catch (e: any) {
       if (e?.name === 'AbortError')

@@ -14,6 +14,7 @@ import {
 import type { RoadmapInstanceConfig } from '@/types/roadmapInstance';
 import {
   AttachmentValidationError,
+  MAX_ATTACHMENT_CHUNK_BYTES,
   buildStorageFileName,
   toAttachmentDocument,
   validateAttachmentName,
@@ -22,6 +23,7 @@ import {
   validateInitialFileContent,
   validateProjectId,
 } from '@/utils/attachmentDocuments';
+import { acceptAttachmentPart } from '@/utils/attachmentParts';
 import { randomUUID } from 'crypto';
 import { getInternalSharePointBaseUrl } from '@/utils/internalApiBaseUrl';
 import { MalwareScanError, scanBufferForMalware } from '@/utils/malwareScan';
@@ -195,13 +197,59 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       return res.status(403).json({ error: 'Forbidden' });
     }
 
-    const project = await clientDataService.withRequestHeaders(forwardedHeaders, () =>
-      clientDataService.withInstance(instance!.slug, () =>
-        clientDataService.getProjectById(projectId)
-      )
-    );
-    if (!project || String(project.id) !== projectId) {
+    const projectExists = async () => {
+      const project = await clientDataService.withRequestHeaders(forwardedHeaders, () =>
+        clientDataService.withInstance(instance!.slug, () =>
+          clientDataService.getProjectById(projectId)
+        )
+      );
+      return project && String(project.id) === projectId;
+    };
+    const continuation = req.method === 'POST' && req.query.uploadId !== undefined;
+    if (!continuation && !(await projectExists())) {
       return res.status(404).json({ error: 'Project not found in this roadmap instance' });
+    }
+
+    let upload: { originalName: string; binary: Uint8Array } | undefined;
+    if (req.method === 'POST') {
+      // Reject the old protocol that wrote unscanned chunks directly to SharePoint.
+      if (req.query.chunked !== undefined) {
+        return res.status(400).json({
+          error: 'Chunked uploads are disabled because files must be scanned before storage',
+        });
+      }
+      const originalName = validateAttachmentName(req.query.name);
+      const totalSize = validateDeclaredSize(req.query.totalSize);
+      const segmented = req.query.offset !== undefined || continuation;
+      const bytes = await readRawBody(
+        req,
+        segmented ? Math.min(totalSize, MAX_ATTACHMENT_CHUNK_BYTES) : totalSize
+      );
+      const result = segmented
+        ? acceptAttachmentPart(
+            {
+              sessionId: session.jti,
+              instanceSlug: instance.slug,
+              projectId,
+              name: originalName,
+              totalSize,
+              offset: req.query.offset,
+              uploadId: req.query.uploadId,
+            },
+            bytes
+          )
+        : { binary: bytes };
+      if ('nextOffset' in result) return res.status(202).json(result);
+      const { binary } = result;
+      if (binary.byteLength !== totalSize) {
+        return res.status(400).json({ error: 'Upload size does not match declared file size' });
+      }
+      if (continuation && !(await projectExists())) {
+        return res.status(404).json({ error: 'Project not found in this roadmap instance' });
+      }
+      validateInitialFileContent(originalName, binary);
+      await scanBufferForMalware(binary);
+      upload = { originalName, binary };
     }
 
     const baseUrl = getInternalSharePointBaseUrl();
@@ -432,10 +480,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         .json(files.map((file) => toAttachmentDocument(file.FileName, file.ServerRelativeUrl)));
     }
 
-    if (req.method === 'POST') {
-      const originalName = validateAttachmentName(req.query.name);
-      const totalSize = validateDeclaredSize(req.query.totalSize);
-
+    if (upload) {
+      const { originalName, binary } = upload;
       const rootFolderUrl = await getRootFolderUrl();
       await ensureProjectFolder(rootFolderUrl);
       const projectFolderUrl = getProjectFolderUrl(rootFolderUrl);
@@ -443,19 +489,6 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         projectFolderUrl
       )}')`;
 
-      const isChunked = String(req.query.chunked || '').toLowerCase() === '1';
-      if (isChunked) {
-        return res.status(400).json({
-          error: 'Chunked uploads are disabled because files must be scanned before storage',
-        });
-      }
-
-      const binary = await readRawBody(req, totalSize);
-      if (binary.byteLength !== totalSize) {
-        return res.status(400).json({ error: 'Upload size does not match declared file size' });
-      }
-      validateInitialFileContent(originalName, binary);
-      await scanBufferForMalware(binary);
       const documentId = randomUUID();
       const storageName = buildStorageFileName(documentId, originalName);
       const fileUrl = fileUrlFor(rootFolderUrl, storageName);
@@ -471,6 +504,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         body: toArrayBuffer(binary),
       });
       await r.body?.cancel().catch(() => undefined);
+      if (r.status === 413) {
+        return res.status(413).json({
+          error: 'SharePoint oder der interne Proxy hat die Datei als zu gross abgelehnt.',
+        });
+      }
       if (!r.ok) return res.status(r.status).json({ error: 'SharePoint upload failed' });
       await writeFileMetadata(fileUrl, documentId, originalName);
       return res.status(200).json({

@@ -113,8 +113,9 @@ const requestPathWithoutQuery = (url: string | undefined): string | null => {
 
 const inferEventFromRequest = (
   req: NextApiRequest,
-  resolvedInstanceSlug: string | null
-): AuditEventDescriptor => {
+  resolvedInstanceSlug: string | null,
+  statusCode: number
+): AuditEventDescriptor | null => {
   const method = String(req.method || '').toUpperCase();
   const verb = method === 'POST' ? 'created' : method === 'DELETE' ? 'deleted' : 'updated';
   const path = requestPathWithoutQuery(req.url) || '';
@@ -143,6 +144,7 @@ const inferEventFromRequest = (
     entityType = 'feedback_vote';
     action = 'feedback_vote.vote_set';
   } else if (resourceSegment === 'attachments' && method === 'POST') {
+    if (statusCode === 202) return null; // A buffered part is not a stored document.
     entityType = 'attachment';
     action = 'attachment.uploaded';
   }
@@ -258,7 +260,7 @@ export function withActivityAudit(
     try {
       const event = options.resolveEvent
         ? options.resolveEvent({ req, session, statusCode: res.statusCode })
-        : inferEventFromRequest(req, instanceSlug);
+        : inferEventFromRequest(req, instanceSlug, res.statusCode);
       if (event) await recordAuditEvent({ req, session }, event, options.writer);
     } catch (error) {
       console.error('[activity:audit] failed to persist successful mutation', {

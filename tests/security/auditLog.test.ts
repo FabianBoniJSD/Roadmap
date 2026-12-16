@@ -163,6 +163,20 @@ test('withActivityAudit applies safe route classifications', async () => {
   const request = (method: string, url: string) =>
     ({ method, url, query: {}, headers: {} }) as never;
 
+  const partial = withActivityAudit(
+    async (_req, res) => {
+      res.statusCode = 202;
+    },
+    {
+      sessionResolver: async () => session,
+      instanceSlugResolver: async () => 'sample',
+      writer: async (data) => {
+        writes.push(data);
+      },
+    }
+  );
+  await partial(request('POST', '/api/attachments/42'), response());
+  assert.equal(writes.length, 0);
   await audited(request('POST', '/api/attachments'), response());
   await audited(request('POST', '/api/categories/reorder'), response());
   await audited(request('POST', '/api/feedback/12/vote'), response());

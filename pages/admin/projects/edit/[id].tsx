@@ -397,7 +397,7 @@ const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxByte
         </div>
 
         <ul className="space-y-2 text-sm text-slate-200">
-          {attachments.length === 0 && (
+          {attachments.length === 0 && !uploading && !uploadError && (
             <li className="rounded-2xl border border-slate-800/70 bg-slate-900/70 px-4 py-3 text-slate-400">
               Keine Anhänge vorhanden.
             </li>
