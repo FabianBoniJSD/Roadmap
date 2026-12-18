@@ -1,52 +1,42 @@
-import React from 'react';
-import { FaChevronLeft, FaChevronRight } from 'react-icons/fa';
+import { FiCalendar, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 
 interface RoadmapYearNavigationProps {
-  initialYear: number;
+  year: number;
   onYearChange: (year: number) => void;
 }
 
-const RoadmapYearNavigation: React.FC<RoadmapYearNavigationProps> = ({
-  initialYear,
-  onYearChange,
-}) => {
-  const [currentYear, setCurrentYear] = React.useState(initialYear);
-
-  const handlePreviousYear = () => {
-    const newYear = currentYear - 1;
-    setCurrentYear(newYear);
-    onYearChange(newYear);
-  };
-
-  const handleNextYear = () => {
-    const newYear = currentYear + 1;
-    setCurrentYear(newYear);
-    onYearChange(newYear);
-  };
-
+export default function RoadmapYearNavigation({ year, onYearChange }: RoadmapYearNavigationProps) {
+  const today = new Date().getFullYear();
   return (
-    <div className="ds-roadmap-year-nav [display:inline-flex] [align-items:center] [gap:6px] [padding:5px] [border:1px_solid_var(--ds-border-default)] [border-radius:var(--ds-radius-md)] [background:var(--ds-bg-soft)] max-[760px]:[width:100%]">
+    <div className="year-navigation" role="group" aria-label="Jahr auswählen">
       <button
-        onClick={handlePreviousYear}
-        className="ds-roadmap-year-button [display:inline-flex] [min-height:42px] [align-items:center] [justify-content:center] [border:1px_solid_transparent] [border-radius:12px] [background:transparent] [color:var(--ds-text-default)] [font-size:0.875rem] [font-weight:600] [transition:transform_var(--ds-duration-fast)_var(--ds-ease-out),_border-color_var(--ds-duration-base)_var(--ds-ease-out),_background_var(--ds-duration-base)_var(--ds-ease-out),_color_var(--ds-duration-base)_var(--ds-ease-out)] hover:[border-color:var(--ds-border-strong)] hover:[color:var(--ds-text-strong)] [width:40px] [min-height:40px] [color:var(--ds-text-strong)]"
-        aria-label="Previous Year"
+        type="button"
+        aria-label="Vorheriges Jahr"
+        disabled={year <= 1000}
+        onClick={() => onYearChange(year - 1)}
       >
-        <FaChevronLeft className="w-4 h-4" />
+        <FiChevronLeft />
       </button>
-
-      <span className="ds-roadmap-year-value [min-width:72px] [color:var(--ds-text-strong)] [font-size:1.125rem] [font-weight:600] [text-align:center]">
-        {currentYear}
-      </span>
-
       <button
-        onClick={handleNextYear}
-        className="ds-roadmap-year-button [display:inline-flex] [min-height:42px] [align-items:center] [justify-content:center] [border:1px_solid_transparent] [border-radius:12px] [background:transparent] [color:var(--ds-text-default)] [font-size:0.875rem] [font-weight:600] [transition:transform_var(--ds-duration-fast)_var(--ds-ease-out),_border-color_var(--ds-duration-base)_var(--ds-ease-out),_background_var(--ds-duration-base)_var(--ds-ease-out),_color_var(--ds-duration-base)_var(--ds-ease-out)] hover:[border-color:var(--ds-border-strong)] hover:[color:var(--ds-text-strong)] [width:40px] [min-height:40px] [color:var(--ds-text-strong)]"
-        aria-label="Next Year"
+        type="button"
+        aria-label={year === today ? 'Aktuelles Jahr ' + year : 'Zum aktuellen Jahr ' + today}
+        title={year === today ? 'Aktuelles Jahr' : 'Zum aktuellen Jahr'}
+        aria-disabled={year === today}
+        onClick={() => {
+          if (year !== today) onYearChange(today);
+        }}
       >
-        <FaChevronRight className="w-4 h-4" />
+        <FiCalendar aria-hidden="true" />
+        {year}
+      </button>
+      <button
+        type="button"
+        aria-label="Nächstes Jahr"
+        disabled={year >= 9999}
+        onClick={() => onYearChange(year + 1)}
+      >
+        <FiChevronRight />
       </button>
     </div>
   );
-};
-
-export default RoadmapYearNavigation;
+}

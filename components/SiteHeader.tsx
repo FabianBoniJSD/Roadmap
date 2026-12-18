@@ -1,7 +1,6 @@
-import clsx from 'clsx';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useMemo, useEffect, useState } from 'react';
+import { useMemo, useEffect, useState, useRef } from 'react';
 import {
   ADMIN_SESSION_CHANGED_EVENT,
   getAdminSessionState,
@@ -10,7 +9,24 @@ import {
 } from '@/utils/auth';
 import ColorModeToggle from '@/components/ColorModeToggle';
 import { INSTANCE_QUERY_PARAM, INSTANCE_COOKIE_NAME } from '@/utils/instanceConfig';
-import Image from 'next/image';
+import {
+  FiArrowUpRight,
+  FiBookOpen,
+  FiGrid,
+  FiHelpCircle,
+  FiHome,
+  FiLayers,
+  FiLogIn,
+  FiMenu,
+  FiMessageSquare,
+  FiSettings,
+  FiUser,
+  FiX,
+} from 'react-icons/fi';
+import type { IconType } from 'react-icons';
+import ActivityIndicator from './ActivityIndicator';
+import OrbitLauncher from './OrbitLauncher';
+import RoadmapMark from './RoadmapMark';
 
 type RouteKey = 'home' | 'instances' | 'roadmap' | 'help' | 'docs' | 'admin' | 'feedback';
 
@@ -27,12 +43,12 @@ const NAV_ITEMS: Array<{
   key: RouteKey;
   href: string;
   label: string;
+  icon: IconType;
 }> = [
-  { key: 'home', href: '/landing', label: 'Start' },
-  { key: 'instances', href: '/instances', label: 'Instanzübersicht' },
-  { key: 'roadmap', href: '/roadmap', label: 'Roadmap' },
-  { key: 'help', href: '/help', label: 'Hilfe' },
-  { key: 'feedback', href: '/feedback', label: 'Feedback' },
+  { key: 'home', href: '/landing', label: 'Übersicht', icon: FiHome },
+  { key: 'instances', href: '/instances', label: 'Instanzen', icon: FiLayers },
+  { key: 'roadmap', href: '/roadmap', label: 'Roadmap', icon: FiGrid },
+  { key: 'feedback', href: '/feedback', label: 'Feedback', icon: FiMessageSquare },
 ];
 
 const deriveRouteKey = (pathname: string): RouteKey => {
@@ -48,7 +64,7 @@ const deriveRouteKey = (pathname: string): RouteKey => {
 
 const SiteHeader: React.FC<SiteHeaderProps> = ({
   activeRoute,
-  brandLabel = 'Kantonale Roadmap',
+  brandLabel,
   authenticated,
   initialIsAdmin,
 }) => {
@@ -62,7 +78,33 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
 
   const [cookieSlug, setCookieSlug] = useState<string>('');
   const [showAdminLink, setShowAdminLink] = useState(Boolean(initialIsAdmin));
-  const [showFeedbackLink, setShowFeedbackLink] = useState(Boolean(authenticated));
+  const [account, setAccount] = useState('');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const header = useRef<HTMLElement>(null);
+  const showFeedbackLink = authenticated ?? Boolean(account);
+
+  useEffect(() => setMobileOpen(false), [router.asPath]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const closeOutside = (event: Event) => {
+      if (!header.current?.contains(event.target as Node)) setMobileOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        menuButton.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [mobileOpen]);
 
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
@@ -98,20 +140,18 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
   const brandHref = maybeQuery ? { pathname: '/landing', query: maybeQuery } : '/landing';
 
   useEffect(() => {
-    if (authenticated !== undefined) {
-      setShowFeedbackLink(authenticated);
-      return;
-    }
-    if (typeof window === 'undefined') return;
-    const updateFeedbackLink = () => {
-      void getAdminSessionState().then((session) =>
-        setShowFeedbackLink(Boolean(session?.authenticated))
-      );
+    let cancelled = false;
+    const readAccount = async () => {
+      const session = await getAdminSessionState();
+      if (!cancelled) setAccount(session?.authenticated ? session.username || 'Angemeldet' : '');
     };
-    void updateFeedbackLink();
-    window.addEventListener(ADMIN_SESSION_CHANGED_EVENT, updateFeedbackLink);
-    return () => window.removeEventListener(ADMIN_SESSION_CHANGED_EVENT, updateFeedbackLink);
-  }, [authenticated, router.asPath]);
+    void readAccount();
+    window.addEventListener(ADMIN_SESSION_CHANGED_EVENT, readAccount);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(ADMIN_SESSION_CHANGED_EVENT, readAccount);
+    };
+  }, [router.pathname]);
 
   useEffect(() => {
     let cancelled = false;
@@ -121,7 +161,7 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
         if (!cancelled) setShowAdminLink(initialIsAdmin);
         return;
       }
-      if (currentRoute === 'admin') {
+      if (currentRoute === 'admin' && pathname !== '/admin/login') {
         if (!cancelled) setShowAdminLink(hasAdminHref);
         return;
       }
@@ -146,57 +186,69 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [currentRoute, hasAdminHref, initialIsAdmin]);
+  }, [currentRoute, hasAdminHref, initialIsAdmin, pathname, instanceSlug]);
+
+  const navLink = ({ key, href, label, icon: Icon }: (typeof NAV_ITEMS)[number]) => (
+    <Link
+      key={href}
+      href={maybeQuery ? { pathname: href, query: maybeQuery } : href}
+      className="ds-nav-link"
+      aria-current={currentRoute === key ? 'page' : undefined}
+      onClick={() => setMobileOpen(false)}
+    >
+      <Icon aria-hidden="true" />
+      {label}
+    </Link>
+  );
 
   return (
-    <header className="ds-topbar [position:sticky] [top:0] [z-index:10] [display:flex] [min-height:78px] [align-items:center] [justify-content:space-between] [gap:var(--ds-space-5)] [padding-inline:clamp(24px,_5vw,_96px)] [border-bottom:1px_solid_var(--ds-border-default)] [background:color-mix(in_srgb,_var(--ds-bg-page)_76%,_transparent)] max-[760px]:[align-items:flex-start] max-[760px]:[flex-direction:column] max-[760px]:[padding:18px_24px]">
-      <Link className="ds-brand [display:flex] [align-items:center] [gap:14px]" href={brandHref}>
-        <Image src="/logo.png" alt="Roadmap Logo" width={32} height={32} unoptimized />
-        <span className="ds-brand-name [color:var(--ds-text-strong)] [font-size:1.125rem] [font-weight:600] [letter-spacing:-0.02em]">
-          {brandLabel}
+    <header className="site-navigation" ref={header} data-open={mobileOpen}>
+      <Link className="site-wordmark" href={brandHref}>
+        <RoadmapMark />
+        <span>
+          {brandLabel ?? 'Roadmap'}
+          <small>Kanton Basel-Stadt</small>
         </span>
       </Link>
 
-      <nav
-        className="ds-nav [display:flex] [align-items:center] [gap:14px] max-[760px]:[width:100%] max-[760px]:[overflow-x:auto] max-[760px]:[padding-bottom:8px]"
-        aria-label="Hauptnavigation"
+      <ColorModeToggle />
+      <button
+        className="site-menu-toggle"
+        type="button"
+        ref={menuButton}
+        aria-controls="site-menu"
+        aria-expanded={mobileOpen}
+        aria-label={mobileOpen ? 'Menü schliessen' : 'Menü öffnen'}
+        onClick={() => setMobileOpen((open) => !open)}
       >
-        {NAV_ITEMS.filter(
-          (item) => item.key !== 'roadmap' || currentRoute === 'roadmap' || Boolean(instanceSlug)
-        )
-          .filter((item) => item.key !== 'feedback' || showFeedbackLink)
-          .map((item) => {
-            const isActive = currentRoute === item.key;
-            return (
-              <Link
-                key={item.href}
-                href={maybeQuery ? { pathname: item.href, query: maybeQuery } : item.href}
-                className={clsx(
-                  'ds-nav-link [position:relative] [display:inline-flex] [align-items:center] [gap:var(--ds-space-2)] [padding:11px_15px] [border-radius:var(--ds-radius-pill)] [color:var(--ds-text-muted)] [font-size:0.875rem] [font-weight:650] [transition:color_var(--ds-duration-base)_var(--ds-ease-out),_background_var(--ds-duration-base)_var(--ds-ease-out)] hover:[background:var(--ds-bg-soft)] hover:[color:var(--ds-text-strong)] data-[active=true]:[background:var(--ds-accent-soft)] data-[active=true]:[color:var(--ds-text-strong)] [&.is-active]:[background:var(--ds-accent-soft)] [&.is-active]:[color:var(--ds-text-strong)] data-[active=true]:after:[position:absolute] data-[active=true]:after:[right:18px] data-[active=true]:after:[bottom:-15px] data-[active=true]:after:[left:18px] data-[active=true]:after:[height:2px] [&.is-active]:after:[position:absolute] [&.is-active]:after:[right:18px] [&.is-active]:after:[bottom:-15px] [&.is-active]:after:[left:18px] [&.is-active]:after:[height:2px] ',
-                  isActive && 'is-active'
-                )}
-                data-active={isActive ? 'true' : undefined}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-      </nav>
+        {mobileOpen ? <FiX /> : <FiMenu />}
+      </button>
 
-      <div className="ds-topbar-actions [display:flex] [align-items:center] [gap:var(--ds-space-3)]">
-        <ColorModeToggle className="ds-color-mode-toggle [flex:0_0_auto]" />
-        {hasAdminHref && showAdminLink ? (
-          <Link
-            href={{ pathname: '/admin', query: { [INSTANCE_QUERY_PARAM]: adminLinkSlug } }}
-            className={clsx(
-              'ds-nav-link [position:relative] [display:inline-flex] [align-items:center] [gap:var(--ds-space-2)] [padding:11px_15px] [border-radius:var(--ds-radius-pill)] [color:var(--ds-text-muted)] [font-size:0.875rem] [font-weight:650] [transition:color_var(--ds-duration-base)_var(--ds-ease-out),_background_var(--ds-duration-base)_var(--ds-ease-out)] hover:[background:var(--ds-bg-soft)] hover:[color:var(--ds-text-strong)] data-[active=true]:[background:var(--ds-accent-soft)] data-[active=true]:[color:var(--ds-text-strong)] [&.is-active]:[background:var(--ds-accent-soft)] [&.is-active]:[color:var(--ds-text-strong)] data-[active=true]:after:[position:absolute] data-[active=true]:after:[right:18px] data-[active=true]:after:[bottom:-15px] data-[active=true]:after:[left:18px] data-[active=true]:after:[height:2px] [&.is-active]:after:[position:absolute] [&.is-active]:after:[right:18px] [&.is-active]:after:[bottom:-15px] [&.is-active]:after:[left:18px] [&.is-active]:after:[height:2px] ',
-              currentRoute === 'admin' && 'is-active'
-            )}
-            data-active={currentRoute === 'admin' ? 'true' : undefined}
-          >
-            Adminbereich
-          </Link>
-        ) : null}
+      <div id="site-menu" className="site-menu">
+        <nav className="ds-nav" aria-label="Hauptnavigation">
+          {NAV_ITEMS.filter(
+            (item) => item.key !== 'roadmap' || currentRoute === 'roadmap' || Boolean(instanceSlug)
+          )
+            .filter((item) => item.key !== 'feedback' || showFeedbackLink)
+            .map(navLink)}
+          {hasAdminHref &&
+            showAdminLink &&
+            navLink({ key: 'admin', href: '/admin', label: 'Adminbereich', icon: FiSettings })}
+          <ActivityIndicator inline />
+          <div className="site-nav-separator" />
+          {navLink({ key: 'help', href: '/help', label: 'Hilfe', icon: FiHelpCircle })}
+          {navLink({ key: 'docs', href: '/docs', label: 'Dokumentation', icon: FiBookOpen })}
+          <OrbitLauncher inline />
+        </nav>
+        <Link
+          href="/instances"
+          className="site-account"
+          title={account || 'Bei der Instanzübersicht anmelden'}
+        >
+          {account ? <FiUser aria-hidden="true" /> : <FiLogIn aria-hidden="true" />}
+          <span>{account || 'Anmelden'}</span>
+          <FiArrowUpRight aria-hidden="true" />
+        </Link>
       </div>
     </header>
   );

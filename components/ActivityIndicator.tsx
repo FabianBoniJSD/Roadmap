@@ -112,7 +112,7 @@ const getCookieInstance = (): string | null => {
   }
 };
 
-const ActivityIndicator = () => {
+const ActivityIndicator = ({ inline = false }: { inline?: boolean }) => {
   const router = useRouter();
   const [items, setItems] = useState<ActivityItem[]>([]);
   const [open, setOpen] = useState(false);
@@ -238,10 +238,10 @@ const ActivityIndicator = () => {
   return (
     <div
       ref={rootRef}
-      className={styles.root}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-      onFocusCapture={() => setOpen(true)}
+      className={inline ? styles.inline : styles.root}
+      onMouseEnter={inline ? undefined : () => setOpen(true)}
+      onMouseLeave={inline ? undefined : () => setOpen(false)}
+      onFocusCapture={inline ? undefined : () => setOpen(true)}
       onBlurCapture={handleBlur}
       onKeyDown={handleKeyDown}
     >
@@ -254,7 +254,7 @@ const ActivityIndicator = () => {
       >
         <div className={styles.panelHeader}>
           <strong>Letzte Aktivitäten</strong>
-          <span>Live</span>
+          {!loading && !unavailable && <span>Live</span>}
         </div>
 
         {loading ? (
@@ -282,14 +282,14 @@ const ActivityIndicator = () => {
 
       <button
         type="button"
-        className={styles.trigger}
+        className={inline ? 'ds-nav-link' : styles.trigger}
         aria-label="Letzte Aktivitäten anzeigen"
         aria-expanded={open}
         aria-controls="recent-activity-panel"
         onClick={() => setOpen((current) => !current)}
       >
         <FiActivity aria-hidden="true" />
-        <span className={styles.triggerText}>Aktivität</span>
+        <span className={inline ? undefined : styles.triggerText}>Aktivität</span>
         {items.length > 0 ? <span className={styles.count}>{items.length}</span> : null}
       </button>
     </div>

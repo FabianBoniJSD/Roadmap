@@ -3,9 +3,9 @@ import Head from 'next/head';
 import Link from 'next/link';
 import type { GetServerSideProps } from 'next';
 import prisma from '@/lib/prisma';
-import SiteFooter from '@/components/SiteFooter';
+import styles from '@/components/Access.module.css';
 import SiteHeader from '@/components/SiteHeader';
-import { FiCheck } from 'react-icons/fi';
+import { FiArrowRight, FiCheck, FiExternalLink } from 'react-icons/fi';
 
 type LandingPreset = {
   title: string;
@@ -203,128 +203,59 @@ const LandingPage = ({ slug, preset, instance }: LandingPageProps) => {
       <Head>
         <title>{`${title} | Roadmap Landing`}</title>
       </Head>
-      <div className="theme-page-shell [background:var(--ds-bg-page)] [color:var(--ds-text-strong)] flex min-h-screen flex-col bg-slate-950 text-slate-100">
-        <SiteHeader />
-        <main className="flex-1">
-          <section className="relative overflow-hidden border-b border-slate-800/70">
-            <div className="pointer-events-none absolute inset-0">
-              <div className="absolute left-[5%] top-[-18%] h-72 w-72 rounded-full bg-sky-500/30 blur-3xl" />
-              <div className="absolute right-[-12%] top-1/2 h-80 w-80 rounded-full bg-amber-400/20 blur-3xl" />
-            </div>
-            <div className="relative mx-auto flex max-w-5xl flex-col gap-10 px-6 py-20 sm:px-8 lg:flex-row lg:items-center">
-              <div className="max-w-2xl space-y-5">
-                <p className="text-xs font-semibold normal-case tracking-normal text-sky-300/80">
-                  Roadmap Landing
-                </p>
-                <h1 className="text-4xl font-semibold leading-tight text-white sm:text-5xl">
-                  {title}
-                </h1>
-                <p className="text-sm font-semibold normal-case tracking-normal text-slate-400">
-                  {subtitle}
-                </p>
-                <p className="text-base text-slate-300 sm:text-lg">{description}</p>
-                <div className="flex flex-wrap items-center gap-3">
-                  {instance && (
-                    <button
-                      type="button"
-                      onClick={handleStart}
-                      disabled={starting}
-                      className="inline-flex items-center gap-2 rounded-full bg-sky-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {starting ? 'Weiterleitung …' : 'Roadmap starten'}
-                    </button>
-                  )}
-                  <Link
-                    href="/feedback"
-                    className="inline-flex items-center gap-2 rounded-full border border-slate-700 px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-sky-400 hover:text-white"
-                  >
-                    Feedback geben
-                  </Link>
-                  <Link
-                    href="/support"
-                    className="inline-flex items-center gap-2 rounded-full border border-slate-700 px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-sky-400 hover:text-white"
-                  >
-                    Support kontaktieren
-                  </Link>
-                </div>
-                {error && (
-                  <p className="text-sm text-rose-300">
-                    Fehler bei der Weiterleitung: <span className="font-medium">{error}</span>
-                  </p>
-                )}
+      <div className="ds-page-shell">
+        <SiteHeader activeRoute="instances" />
+        <main className={styles.main}>
+          <div className={styles.welcome}>
+            <section className={styles.form}>
+              <p>{subtitle}</p>
+              <h1>{title}</h1>
+              <p>{description}</p>
+              {instance && (
+                <button
+                  className="pill-button is-primary"
+                  type="button"
+                  onClick={handleStart}
+                  disabled={starting}
+                >
+                  {starting ? 'Weiterleitung …' : 'Roadmap starten'}
+                  <FiArrowRight aria-hidden="true" />
+                </button>
+              )}
+              {error && <p role="alert">{error}</p>}
+            </section>
+            <section className={styles.information}>
+              <h2>In dieser Roadmap</h2>
+              <ul>
+                {highlights.map((highlight) => (
+                  <li key={highlight}>
+                    <FiCheck aria-hidden="true" />
+                    {highlight}
+                  </li>
+                ))}
+              </ul>
+              {sharePointUrl && (
+                <a href={sharePointUrl} className="pill-button" target="_blank" rel="noreferrer">
+                  SharePoint öffnen
+                  <FiExternalLink aria-hidden="true" />
+                </a>
+              )}
+            </section>
+            <section className={styles.information}>
+              <h2>Kontakt und Hilfe</h2>
+              <div className={styles.links}>
+                <Link href="/help/erste-schritte">Erste Schritte</Link>
+                <Link href="/feedback">Feedback geben</Link>
+                <Link href="/support">Support kontaktieren</Link>
+                <a href="mailto:roadmap@jsd.bs.ch">roadmap@jsd.bs.ch</a>
               </div>
-              <div className="flex-1 space-y-4 rounded-3xl border border-slate-800/70 bg-slate-950/70 p-6 ">
-                <h2 className="text-lg font-semibold text-white sm:text-xl">
-                  Was erwartet Sie in der Roadmap?
-                </h2>
-                <ul className="space-y-3 text-sm text-slate-300">
-                  {highlights.map((highlight) => (
-                    <li key={highlight} className="flex items-start gap-3">
-                      <span
-                        className="mt-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold normal-case tracking-normal text-slate-200"
-                        aria-hidden="true"
-                      >
-                        <FiCheck className="h-4 w-4" />
-                      </span>
-                      <span>{highlight}</span>
-                    </li>
-                  ))}
-                </ul>
-                {sharePointUrl && (
-                  <div className="rounded-2xl border border-slate-800/70 bg-slate-900/70 p-4 text-xs text-slate-400">
-                    <p className="font-semibold text-slate-200">SharePoint Bereich</p>
-                    <a
-                      href={sharePointUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="break-all text-sky-300 underline decoration-dotted underline-offset-4 transition hover:text-white"
-                    >
-                      {sharePointUrl}
-                    </a>
-                    <p className="mt-2">
-                      Hier finden Sie ergänzende Informationen, Dokumente und Ansprechpartner.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </section>
-
-          <section className="mx-auto max-w-5xl px-6 py-12 sm:px-8 lg:py-16">
-            <div className="grid gap-6 rounded-3xl border border-slate-800/70 bg-slate-950/70 p-6 sm:grid-cols-[1.1fr_0.9fr] sm:p-8">
-              <div className="space-y-4">
-                <h2 className="text-lg font-semibold text-white sm:text-xl">Nächste Schritte</h2>
-                <p className="text-sm text-slate-300 sm:text-base">
-                  Starten Sie die Roadmap, um Projekte zu filtern, Detailansichten zu öffnen und
-                  Fortschritte zu teilen. Über Feedback und Support stehen wir für Rückfragen zur
-                  Verfügung.
-                </p>
-              </div>
-              <div className="space-y-3 text-sm text-slate-300">
-                <p>
-                  <span className="font-semibold text-slate-100">Kontakt:</span>{' '}
-                  <a
-                    href="mailto:roadmap@jsd.bs.ch"
-                    className="text-sky-300 underline decoration-dotted underline-offset-4 transition hover:text-white"
-                  >
-                    roadmap@jsd.bs.ch
-                  </a>
-                </p>
-                {instance && (
-                  <p>
-                    <span className="font-semibold text-slate-100">Instanz:</span>{' '}
-                    <span className="text-slate-200">{instance.slug}</span>
-                  </p>
-                )}
-                <p>
-                  <span className="font-semibold text-slate-100">Landing Page:</span>{' '}
-                  <span className="text-slate-200">/landing/{slug}</span>
-                </p>
-              </div>
-            </div>
-          </section>
+            </section>
+          </div>
         </main>
-        <SiteFooter />
+        <footer className="dashboard-footer">
+          <Link href="/instances">Alle Instanzen</Link>
+          <span>{instance?.slug || slug}</span>
+        </footer>
       </div>
     </>
   );

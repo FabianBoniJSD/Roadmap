@@ -1,0 +1,250 @@
+.page {
+  --space: clamp(20px, 2.5cqi, 36px);
+  display: grid;
+  gap: 20px;
+  container: detail / inline-size;
+  padding: 12px 0 16px;
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color: var(--ds-text-default);
+}
+
+.toolbar,
+.actions,
+.heading > div,
+.tags,
+.team li,
+.files a,
+.status h2,
+.phase li header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.toolbar {
+  justify-content: space-between;
+}
+.toolbar > a {
+  font-size: 14px;
+  color: var(--ds-text-strong);
+}
+.heading {
+  display: grid;
+  gap: 14px;
+  margin: 4px 0 8px;
+}
+.heading h1 {
+  font-size: clamp(30px, 4cqi, 50px);
+  line-height: 1.12;
+  letter-spacing: -0.055em;
+  font-weight: 400;
+  color: var(--ds-text-strong);
+}
+.heading span,
+.tags li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  padding: 7px 14px;
+  background: var(--ds-panel);
+  border-radius: var(--ds-radius-pill);
+}
+.heading svg,
+.files svg {
+  flex: none;
+}
+.columns {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
+}
+.column {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.card,
+.status,
+.phase {
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-panel);
+  padding: var(--space);
+}
+.card section + section {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ds-border-subtle);
+}
+.card section {
+  scroll-margin-top: 18px;
+}
+.page h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+  color: var(--ds-text-strong);
+}
+.status {
+  background: #636363 url('../public/roadmap-folds.webp') center / cover no-repeat;
+  background-blend-mode: multiply;
+  color: #fff;
+}
+.status h2 {
+  color: inherit;
+  margin-bottom: 30px;
+  justify-content: space-between;
+}
+.status :global(.project-progress) {
+  font-size: 14px;
+  align-items: baseline;
+}
+.status :global(.project-progress) > span:nth-child(2) {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.status [role='progressbar'] {
+  background: rgb(255 255 255 / 34%);
+  height: 5px;
+}
+.status p {
+  margin-top: 20px;
+}
+.status p span {
+  display: block;
+  font-size: 13px;
+  color: #d6d6d6;
+  margin-bottom: 4px;
+}
+.tags {
+  gap: 6px;
+}
+.tags li {
+  background: var(--ds-bg-soft);
+}
+.team {
+  display: grid;
+  gap: 12px;
+}
+.team li {
+  flex-wrap: nowrap;
+  gap: 14px;
+}
+.team li small {
+  display: block;
+  font-size: 13px;
+  color: var(--ds-text-muted);
+}
+.team :global(.project-avatar) {
+  height: 40px;
+  width: 40px;
+  flex: none;
+  font-size: 14px;
+  border: 0;
+}
+.files a {
+  gap: 14px;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  padding: 10px 0;
+}
+.files a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.files li + li {
+  border-top: 1px solid var(--ds-border-subtle);
+}
+.phase ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.phase li {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--ds-bg-soft);
+}
+.phase li header {
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  margin-bottom: 16px;
+}
+.phase li h3 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.phase li p {
+  font-size: 13px;
+  color: var(--ds-text-muted);
+  margin-top: 4px;
+}
+.phase li[aria-current='step'] {
+  background: var(--ds-text-strong);
+  color: var(--ds-text-inverse);
+}
+.phase li[aria-current='step'] p {
+  color: inherit;
+}
+
+@container detail (max-width:910px) {
+  .phase ol {
+    grid-template-columns: 1fr;
+  }
+  .phase li {
+    display: grid;
+    grid-template-columns: 74px minmax(122px, 0.65fr) 1fr;
+    align-items: center;
+    gap: 14px;
+  }
+  .phase li p,
+  .phase li header {
+    margin: 0;
+  }
+}
+@container detail (max-width:700px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .column {
+    display: contents;
+  }
+  .status {
+    grid-row: 1;
+  }
+  .toolbar {
+    gap: 8px;
+  }
+  .actions {
+    gap: 8px;
+  }
+  .actions :global(.pill-button) {
+    padding-inline: 14px;
+    font-size: 13px;
+  }
+}
+@container detail (max-width:510px) {
+  .phase li {
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+  }
+  .phase li header {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .phase li p {
+    grid-column: 1/-1;
+  }
+  .heading span,
+  .actions :global(.pill-button) {
+    font-size: 12px;
+  }
+}

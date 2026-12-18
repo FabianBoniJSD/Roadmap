@@ -31,6 +31,7 @@ type RoadmapPageProps = {
   isAdmin: boolean;
   resolvedInstanceSlug: string;
   accessDenied?: boolean;
+  initialError?: boolean;
 };
 
 const RoadmapPage: React.FC<RoadmapPageProps> = ({
@@ -41,6 +42,7 @@ const RoadmapPage: React.FC<RoadmapPageProps> = ({
   isAdmin,
   resolvedInstanceSlug,
   accessDenied,
+  initialError,
 }) => {
   const router = useRouter();
   const fetchRequestIdRef = useRef(0);
@@ -74,8 +76,10 @@ const RoadmapPage: React.FC<RoadmapPageProps> = ({
   const [accessDeniedState, setAccessDeniedState] = useState(Boolean(accessDenied));
   const [activeInstanceSlug, setActiveInstanceSlug] = useState(resolvedInstanceSlug);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(Boolean(initialError));
 
   useEffect(() => {
+    setLoadError(Boolean(initialError));
     setProjectsState(projects);
     setCategoriesState(categories);
     setProjectOrderByCategoryState(projectOrderByCategory);
@@ -86,6 +90,7 @@ const RoadmapPage: React.FC<RoadmapPageProps> = ({
     setLoading(false);
   }, [
     accessDenied,
+    initialError,
     categories,
     isAdmin,
     projectOrderByCategory,
@@ -122,6 +127,7 @@ const RoadmapPage: React.FC<RoadmapPageProps> = ({
 
     const run = async () => {
       setLoading(true);
+      setLoadError(false);
 
       const roadmapDataUrl = buildInstanceAwareUrl(
         currentInstanceSlug
@@ -173,6 +179,8 @@ const RoadmapPage: React.FC<RoadmapPageProps> = ({
         setActiveInstanceSlug(currentInstanceSlug);
       } catch (error) {
         if ((error as { name?: string })?.name === 'AbortError') return;
+        if (controller.signal.aborted || requestId !== fetchRequestIdRef.current) return;
+        setLoadError(true);
         console.error('[roadmap] client recovery fetch failed', error);
       } finally {
         if (controller.signal.aborted || requestId !== fetchRequestIdRef.current) return;
@@ -189,31 +197,42 @@ const RoadmapPage: React.FC<RoadmapPageProps> = ({
       <Head>
         <title>Roadmap | JSDoIT Roadmap</title>
       </Head>
-      <div className="ds-page-shell before:[position:absolute] before:[inset:0] before:[z-index:0] before:[pointer-events:none] before:[background-size:56px_56px] after:[position:absolute] after:[right:-10%] after:[bottom:-25%] after:[left:-10%] after:[z-index:0] after:[height:38vh] after:[pointer-events:none] [position:relative] [isolation:isolate] [display:flex] [min-height:100vh] [flex-direction:column] [overflow:hidden] [background:var(--ds-bg-page)] [color:var(--ds-text-default)] [font-family:var(--ds-font-sans)] [&>*]:[position:relative] [&>*]:[z-index:1]">
+      <div className="ds-page-shell">
         <SiteHeader activeRoute="roadmap" authenticated initialIsAdmin={isAdminState} />
-
-        <main className="ds-page-main [flex:1] ds-roadmap-page-main [padding-block:clamp(26px,_4vw,_48px)_88px] max-[760px]:[padding-top:var(--ds-space-5)]">
+        <main>
           {loading ? (
-            <div className="ds-container [width:min(1280px,_calc(100%_-_48px))] [margin-inline:auto] max-[760px]:[width:min(100%_-_32px,_1280px)] ds-roadmap-state [padding-block:clamp(48px,_9vw,_96px)]">
-              <div className="ds-card [position:relative] [overflow:hidden] [border:1px_solid_var(--ds-border-default)] [border-radius:var(--ds-radius-md)] [background:var(--ds-bg-elevated-strong)] before:[position:absolute] before:[inset:0] before:[pointer-events:none] [&>*]:[position:relative] ds-roadmap-state-card [max-width:760px] [padding:clamp(24px,_4vw,_36px)] [border-radius:var(--ds-radius-xl)] [&.is-warning]:[border-color:color-mix(in_srgb,_var(--ds-warning)_46%,_var(--ds-border-default))] [&.is-warning]:[background:var(--ds-bg-elevated-strong)] [&_h1]:[margin:0] [&_h1]:[color:var(--ds-text-strong)] [&_h1]:[font-size:clamp(1.25rem,_3vw,_1.75rem)] [&_p]:[margin:12px_0_0] [&_p]:[color:var(--ds-text-default)] [&_p]:[line-height:1.65]">
-                <h1>Lade Roadmap ...</h1>
-                <p>Projekte werden für die ausgewählte Instanz geladen.</p>
-              </div>
-            </div>
+            <section className="workspace-state" role="status">
+              <h1>Roadmap wird geladen …</h1>
+              <p>Projekte der ausgewählten Instanz werden abgerufen.</p>
+            </section>
+          ) : loadError ? (
+            <section className="workspace-state" role="alert">
+              <h1>Roadmap nicht verfügbar</h1>
+              <p>Die Projekte konnten nicht geladen werden.</p>
+              <button
+                type="button"
+                className="pill-button is-primary"
+                onClick={() => router.reload()}
+              >
+                Erneut versuchen
+              </button>
+            </section>
           ) : accessDeniedState ? (
-            <div className="ds-container [width:min(1280px,_calc(100%_-_48px))] [margin-inline:auto] max-[760px]:[width:min(100%_-_32px,_1280px)] ds-roadmap-state [padding-block:clamp(48px,_9vw,_96px)]">
-              <div className="ds-card [position:relative] [overflow:hidden] [border:1px_solid_var(--ds-border-default)] [border-radius:var(--ds-radius-md)] [background:var(--ds-bg-elevated-strong)] before:[position:absolute] before:[inset:0] before:[pointer-events:none] [&>*]:[position:relative] ds-roadmap-state-card [max-width:760px] [padding:clamp(24px,_4vw,_36px)] [border-radius:var(--ds-radius-xl)] [&.is-warning]:[border-color:color-mix(in_srgb,_var(--ds-warning)_46%,_var(--ds-border-default))] [&.is-warning]:[background:var(--ds-bg-elevated-strong)] [&_h1]:[margin:0] [&_h1]:[color:var(--ds-text-strong)] [&_h1]:[font-size:clamp(1.25rem,_3vw,_1.75rem)] [&_p]:[margin:12px_0_0] [&_p]:[color:var(--ds-text-default)] [&_p]:[line-height:1.65] is-warning">
-                <h1>Kein Zugriff</h1>
-                <p>
-                  Du hast keinen Zugriff auf diese Roadmap-Instanz. Sichtbarkeit wird pro Instanz
-                  anhand deiner Abteilung oder expliziter Admin-Berechtigungen gesteuert.
-                </p>
-              </div>
-            </div>
+            <section className="workspace-state">
+              <h1>Kein Zugriff</h1>
+              <p>
+                Diese Roadmap ist für dein Konto nicht freigegeben. Der Zugriff hängt von deiner
+                Abteilung und den Berechtigungen für diese Instanz ab.
+              </p>
+              <Link className="pill-button is-primary" href="/instances">
+                Instanz wechseln
+              </Link>
+            </section>
           ) : (
             <Roadmap
               key={activeInstanceSlug || resolvedInstanceSlug || 'default'}
               initialProjects={projectsState}
+              initialInstanceSlug={activeInstanceSlug || resolvedInstanceSlug}
               initialCategories={categoriesState}
               initialProjectOrderByCategory={projectOrderByCategoryState}
               initialTheme={themeState}
@@ -221,31 +240,9 @@ const RoadmapPage: React.FC<RoadmapPageProps> = ({
             />
           )}
         </main>
-
-        <footer className="ds-footer [border-top:1px_solid_var(--ds-border-subtle)] [background:color-mix(in_srgb,_var(--ds-bg-page)_82%,_transparent)] ">
-          <div className="ds-container [width:min(1280px,_calc(100%_-_48px))] [margin-inline:auto] max-[760px]:[width:min(100%_-_32px,_1280px)] ds-footer-inner [display:flex] [align-items:center] [justify-content:space-between] [gap:var(--ds-space-4)] [padding-block:24px] [color:var(--ds-text-muted)] [font-size:0.875rem] max-[760px]:[align-items:flex-start] max-[760px]:[flex-direction:column]">
-            <span>JSDoIT Roadmap Center</span>
-            <div className="ds-footer-links [display:flex] [flex-wrap:wrap] [align-items:center] [gap:var(--ds-space-4)]">
-              <Link
-                className="ds-footer-link [color:var(--ds-text-muted)] [font-weight:600] [transition:color_var(--ds-duration-fast)_var(--ds-ease-out)] hover:[color:var(--ds-text-strong)]"
-                href="/instances"
-              >
-                Instanzen
-              </Link>
-              <Link
-                className="ds-footer-link [color:var(--ds-text-muted)] [font-weight:600] [transition:color_var(--ds-duration-fast)_var(--ds-ease-out)] hover:[color:var(--ds-text-strong)]"
-                href="/help"
-              >
-                Hilfe
-              </Link>
-              <Link
-                className="ds-footer-link [color:var(--ds-text-muted)] [font-weight:600] [transition:color_var(--ds-duration-fast)_var(--ds-ease-out)] hover:[color:var(--ds-text-strong)]"
-                href="/feedback"
-              >
-                Feedback
-              </Link>
-            </div>
-          </div>
+        <footer className="dashboard-footer">
+          <Link href="/help/projekte-ansehen">Hilfe zur Roadmap</Link>
+          <span>JSDoIT Roadmap Center</span>
         </footer>
       </div>
     </>
@@ -376,6 +373,7 @@ export const getServerSideProps: GetServerSideProps<RoadmapPageProps> = async (c
         isAdmin: false,
         resolvedInstanceSlug: '',
         accessDenied: false,
+        initialError: true,
       },
     };
   }

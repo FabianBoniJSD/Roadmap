@@ -1,0 +1,439 @@
+.tour {
+  scroll-margin-top: 12px;
+}
+.track {
+  display: flex;
+  align-items: center;
+  padding: 0 0 14px;
+  gap: 14px;
+}
+.track li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.track li:not(:last-child) {
+  flex: 1;
+}
+.track li:not(:last-child)::after {
+  content: '';
+  flex: 1;
+  background: var(--ds-border-default);
+  height: 1px;
+}
+.track button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--ds-text-muted);
+  border-radius: var(--ds-radius-pill);
+}
+.track button > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ds-panel);
+  color: var(--ds-text-strong);
+  transition:
+    background-color 180ms,
+    color 180ms;
+}
+.track button[data-solved='true'] svg {
+  width: 18px;
+  height: 18px;
+}
+.track button[aria-current],
+.track button:hover {
+  color: var(--ds-text-strong);
+}
+.track button[aria-current] {
+  font-weight: 600;
+}
+.track button[aria-current] > span {
+  background: var(--ds-text-strong);
+  color: var(--ds-text-inverse);
+}
+.track button:hover > span {
+  outline: 1px solid var(--ds-border-strong);
+}
+.workspace {
+  display: grid;
+  gap: var(--help-gap);
+  grid-template-columns: minmax(275px, 0.85fr) minmax(0, 1.45fr);
+}
+.lesson,
+.exercise,
+.finish {
+  border-radius: var(--ds-radius-xl);
+  padding: clamp(22px, 2.6cqi, 36px);
+  min-width: 0;
+}
+.lesson,
+.finish {
+  background: #000;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  color: white;
+}
+.lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: space-between;
+}
+.counter,
+.counter span,
+.controls,
+.finish > div > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.counter {
+  font-size: 13px;
+  color: #dadada;
+  justify-content: space-between;
+}
+.counter svg {
+  width: 16px;
+  height: 16px;
+}
+.art {
+  width: min(100%, 32cqi, 34dvh, 386px);
+  align-self: center;
+}
+.lesson h2,
+.finish h2,
+.task h3 {
+  line-height: 1.15;
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.lesson h2,
+.finish h2 {
+  font-size: clamp(27px, 2.7cqi, 38px);
+}
+.lesson h2:focus,
+.finish h2:focus {
+  outline: none;
+}
+.lesson p,
+.finish p {
+  margin-top: 12px;
+  font-size: 15px;
+  color: #d2d2d2;
+  line-height: 1.6;
+}
+.exercise {
+  display: flex;
+  flex-direction: column;
+  background: var(--ds-panel);
+  min-height: clamp(465px, 57.5dvh, 600px);
+  padding-block: clamp(20px, 2.6dvh, 30px);
+}
+.task {
+  margin-bottom: 12px;
+}
+.task h3 {
+  font-size: clamp(22px, 2.15cqi, 30px);
+}
+.task p {
+  margin-top: 9px;
+  color: var(--ds-text-muted);
+  font-size: 14px;
+  max-width: 60ch;
+}
+.feedback {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 0;
+  min-height: 44px;
+  color: var(--ds-text-default);
+}
+.feedback[data-correct='true'] {
+  color: var(--ds-success);
+}
+.feedback svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 1px;
+}
+.controls {
+  margin-top: auto;
+  border-top: 1px solid var(--ds-border-default);
+  padding-top: 12px;
+  gap: 16px;
+  scroll-margin-bottom: 16px;
+}
+.controls :global(.plain-action) {
+  font-size: 14px;
+  gap: 6px;
+  min-height: 44px;
+}
+.controls :global(.plain-action) svg {
+  width: 17px;
+  height: 17px;
+}
+.controls button:last-child {
+  margin-left: auto;
+}
+.controls :global(.pill-button:not(.is-primary)) {
+  background: var(--ds-bg-soft);
+}
+.finish {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  justify-items: center;
+  padding: clamp(30px, 5cqi, 68px);
+  gap: 24px;
+  min-height: 440px;
+}
+.finish h2 {
+  font-size: clamp(32px, 3.4cqi, 52px);
+}
+.finish p {
+  max-width: 45ch;
+}
+.finish > div > div {
+  margin-top: 28px;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.finish :global(.pill-button) {
+  color: #111;
+  background: #fff;
+}
+.finish :global(.plain-action) {
+  color: #fff;
+}
+.finish button:focus-visible {
+  outline-color: #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .track button[data-solved='true'] svg {
+    animation: check 240ms ease-out;
+  }
+  @keyframes check {
+    from {
+      opacity: 0;
+      transform: scale(0.65);
+    }
+    65% {
+      transform: scale(1.15);
+    }
+  }
+  .art {
+    animation: arrive 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .feedback:not(:empty) {
+    animation: reveal 180ms ease-out;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+@media (max-height: 780px) {
+  @container help (min-width: 871px) {
+    .track {
+      padding-bottom: 8px;
+    }
+    .lesson,
+    .exercise {
+      padding-block: 18px;
+    }
+    .feedback {
+      min-height: 40px;
+      padding-block: 8px;
+    }
+    .task {
+      margin-bottom: 8px;
+    }
+  }
+}
+@container help (max-width: 870px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .lesson {
+    display: grid;
+    grid-template-columns: 1fr 30%;
+    align-content: center;
+    gap: 12px 18px;
+    padding: 18px 22px;
+  }
+  .counter {
+    justify-content: start;
+    align-self: end;
+    gap: 18px;
+  }
+  .lesson .art {
+    grid-area: 1 / 2 / 3 / 3;
+    width: min(100%, 152px);
+    justify-self: center;
+  }
+  .lesson p {
+    margin-top: 6px;
+    font-size: 14px;
+  }
+  .track,
+  .track li {
+    gap: 8px;
+  }
+  .track button {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .track {
+    padding-bottom: 12px;
+  }
+  .exercise {
+    min-height: 400px;
+  }
+}
+@container help (max-width: 580px) {
+  .track {
+    padding: 0 0 12px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+  }
+  .track li {
+    position: relative;
+    justify-content: center;
+  }
+  .track li:not(:last-child)::after {
+    position: absolute;
+    top: 15px;
+    left: calc(50% + 22px);
+    width: calc(100% - 44px);
+  }
+  .track button {
+    flex-direction: column;
+    width: 100%;
+    font-size: 12px;
+    gap: 4px;
+    border-radius: 12px;
+  }
+  .track button > span {
+    width: 30px;
+    height: 30px;
+  }
+  .lesson,
+  .exercise,
+  .finish {
+    border-radius: 22px;
+    padding: 16px;
+  }
+  .lesson {
+    gap: 3px 10px;
+    grid-template-columns: minmax(0, 1fr) min(26%, 90px);
+    padding-block: 12px 15px;
+  }
+  .lesson > div:last-child {
+    display: contents;
+  }
+  .lesson h2 {
+    font-size: 21px;
+    align-self: start;
+  }
+  .counter {
+    font-size: 12px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .counter span {
+    gap: 4px;
+  }
+  .counter svg {
+    width: 13px;
+    height: 13px;
+  }
+  .lesson p {
+    margin-top: 0;
+    grid-column: 1/-1;
+    font-size: 13px;
+    line-height: 1.48;
+  }
+  .task {
+    margin-bottom: 10px;
+  }
+  .task h3 {
+    font-size: 20px;
+  }
+  .task p {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .feedback {
+    font-size: 13px;
+    min-height: 36px;
+    padding-block: 10px;
+  }
+  .feedback:empty {
+    min-height: 14px;
+    padding-block: 0;
+  }
+  .exercise {
+    min-height: 0;
+  }
+  .controls {
+    gap: 9px;
+    padding-top: 12px;
+  }
+  .controls :global(.pill-button) {
+    padding-inline: 14px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .finish {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .finish .art {
+    width: min(65%, 200px);
+  }
+  .finish > div > div {
+    margin-top: 20px;
+    gap: 10px;
+  }
+}
+@container help (max-width: 330px) {
+  .lesson,
+  .exercise {
+    padding: 14px;
+  }
+  .track button {
+    font-size: 11px;
+  }
+  .controls {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .controls :global(.pill-button) {
+    padding-inline: 10px;
+  }
+}

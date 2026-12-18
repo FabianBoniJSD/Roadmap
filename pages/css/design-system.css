@@ -3,17 +3,16 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   --ds-font-sans:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --ds-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --ds-radius-xs: 0.5rem;
   --ds-radius-sm: 0.75rem;
-  --ds-radius-md: 1.125rem;
+  --ds-radius-md: 1.25rem;
   --ds-radius-lg: 1.5rem;
-  --ds-radius-xl: 2rem;
+  --ds-radius-xl: 1.75rem;
   --ds-radius-pill: 999px;
 
   --ds-space-1: 0.25rem;
@@ -31,40 +30,36 @@
   --ds-duration-base: 220ms;
   --ds-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --ds-bg-page: #050b18;
-  --ds-bg-page-2: #081426;
-  --ds-bg-elevated: rgba(9, 18, 34, 0.74);
-  --ds-bg-elevated-strong: rgba(12, 24, 43, 0.88);
-  --ds-bg-soft: rgba(255, 255, 255, 0.045);
-  --ds-bg-muted: rgba(255, 255, 255, 0.075);
-  --ds-bg-inverse: #f7fbff;
-
-  --ds-text-strong: #f8fbff;
-  --ds-text-default: #dce7f7;
-  --ds-text-muted: #93a4ba;
-  --ds-text-subtle: #667892;
-  --ds-text-inverse: #071120;
-
-  --ds-border-subtle: rgba(160, 190, 230, 0.14);
-  --ds-border-default: rgba(170, 205, 245, 0.22);
-  --ds-border-strong: rgba(97, 222, 255, 0.52);
-
-  --ds-accent: #20d6ff;
-  --ds-accent-2: #37f2d0;
-  --ds-accent-soft: rgba(32, 214, 255, 0.14);
-  --ds-accent-strong: #60f3ff;
-  --ds-success: #45e0a8;
-  --ds-warning: #ffcc66;
-  --ds-danger: #ff6b87;
-
-  --ds-shadow-soft: 0 24px 80px rgba(0, 0, 0, 0.28);
-  --ds-shadow-card: 0 18px 50px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --ds-shadow-glow: 0 0 32px rgba(32, 214, 255, 0.18);
-
-  --ds-grid-line: rgba(145, 190, 230, 0.075);
-  --ds-hero-glow-a: rgba(27, 195, 255, 0.24);
-  --ds-hero-glow-b: rgba(77, 242, 208, 0.1);
-  --ds-hero-glow-c: rgba(255, 221, 120, 0.07);
+  --ds-bg-page: #d9d9da;
+  --ds-bg-page-2: #ededed;
+  --ds-bg-elevated: #f8f8f8;
+  --ds-bg-elevated-strong: #fff;
+  --ds-bg-soft: #f0f0f0;
+  --ds-bg-muted: #e1e1e1;
+  --ds-bg-inverse: #101010;
+  --ds-text-strong: #101010;
+  --ds-text-default: #252525;
+  --ds-text-muted: #545454;
+  --ds-text-subtle: #606060;
+  --ds-text-inverse: #fff;
+  --ds-border-subtle: rgb(0 0 0 / 8%);
+  --ds-border-default: rgb(0 0 0 / 15%);
+  --ds-border-strong: rgb(0 0 0 / 45%);
+  --ds-accent: var(--ds-text-strong);
+  --ds-accent-2: var(--ds-text-default);
+  --ds-accent-soft: var(--ds-bg-muted);
+  --ds-accent-strong: var(--ds-text-strong);
+  --ds-success: #176640;
+  --ds-warning: #895000;
+  --ds-danger: #b42d3c;
+  --ds-shadow-card: none;
+  --ds-shadow-soft: none;
+  --ds-shadow-glow: none;
+  --ds-shadow-dialog: 0 16px 64px rgb(0 0 0 / 18%);
+  --ds-grid-line: var(--ds-border-default);
+  --ds-panel: rgb(255 255 255 / 82%);
+  --ds-frame: rgb(248 248 248 / 43%);
+  --ds-frame-edge: rgb(255 255 255 / 65%);
 
   --app-bg: var(--ds-bg-page);
   --app-bg-elevated: var(--ds-bg-elevated);
@@ -79,85 +74,30 @@
   --app-hover-surface: var(--ds-bg-soft);
 }
 
-html[data-color-mode='dark'],
-html[data-theme='dark'] {
+html[data-color-mode='dark'] {
   color-scheme: dark;
-}
-
-html[data-color-mode='light'],
-html[data-theme='light'] {
-  color-scheme: light;
-
-  --bg-page: #f5f9ff;
-  --bg-page-2: #eaf3ff;
-  --bg-elevated: rgba(255, 255, 255, 0.78);
-  --bg-elevated-strong: rgba(255, 255, 255, 0.94);
-  --bg-soft: rgba(9, 31, 58, 0.045);
-  --bg-muted: rgba(9, 31, 58, 0.075);
-  --bg-inverse: #071120;
-
-  --text-strong: #071120;
-  --text-default: #22334d;
-  --text-muted: #687890;
-  --text-subtle: #8795a8;
-  --text-inverse: #f8fbff;
-
-  --border-subtle: rgba(20, 55, 95, 0.1);
-  --border-default: rgba(20, 55, 95, 0.16);
-  --border-strong: rgba(0, 155, 210, 0.42);
-
-  --accent: #008fd1;
-  --accent-2: #00bfa6;
-  --accent-soft: rgba(0, 143, 209, 0.1);
-  --accent-strong: #00a8f0;
-
-  --success: #15996f;
-  --warning: #b87500;
-  --danger: #d9365b;
-
-  --shadow-soft: 0 24px 80px rgba(20, 55, 95, 0.12);
-  --shadow-card: 0 18px 50px rgba(20, 55, 95, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.72);
-  --shadow-glow: 0 0 32px rgba(0, 143, 209, 0.1);
-
-  --grid-line: rgba(22, 67, 110, 0.075);
-  --hero-glow-a: rgba(0, 168, 240, 0.18);
-  --hero-glow-b: rgba(0, 191, 166, 0.12);
-  --hero-glow-c: rgba(255, 201, 92, 0.14);
-
-  --ds-bg-page: var(--bg-page);
-  --ds-bg-page-2: var(--bg-page-2);
-  --ds-bg-elevated: var(--bg-elevated);
-  --ds-bg-elevated-strong: var(--bg-elevated-strong);
-  --ds-bg-soft: var(--bg-soft);
-  --ds-bg-muted: var(--bg-muted);
-  --ds-bg-inverse: var(--bg-inverse);
-
-  --ds-text-strong: var(--text-strong);
-  --ds-text-default: var(--text-default);
-  --ds-text-muted: var(--text-muted);
-  --ds-text-subtle: var(--text-subtle);
-  --ds-text-inverse: var(--text-inverse);
-
-  --ds-border-subtle: var(--border-subtle);
-  --ds-border-default: var(--border-default);
-  --ds-border-strong: var(--border-strong);
-
-  --ds-accent: var(--accent);
-  --ds-accent-2: var(--accent-2);
-  --ds-accent-soft: var(--accent-soft);
-  --ds-accent-strong: var(--accent-strong);
-  --ds-success: var(--success);
-  --ds-warning: var(--warning);
-  --ds-danger: var(--danger);
-
-  --ds-shadow-soft: var(--shadow-soft);
-  --ds-shadow-card: var(--shadow-card);
-  --ds-shadow-glow: var(--shadow-glow);
-
-  --ds-grid-line: var(--grid-line);
-  --ds-hero-glow-a: var(--hero-glow-a);
-  --ds-hero-glow-b: var(--hero-glow-b);
-  --ds-hero-glow-c: var(--hero-glow-c);
+  --ds-bg-page: #101010;
+  --ds-bg-page-2: #171717;
+  --ds-bg-elevated: #202020;
+  --ds-bg-elevated-strong: #242424;
+  --ds-bg-soft: #2c2c2c;
+  --ds-bg-muted: #3b3b3b;
+  --ds-bg-inverse: #f4f4f4;
+  --ds-text-strong: #fafafa;
+  --ds-text-default: #e8e8e8;
+  --ds-text-muted: #bdbdbd;
+  --ds-text-subtle: #ababab;
+  --ds-text-inverse: #0a0a0a;
+  --ds-border-subtle: rgb(255 255 255 / 10%);
+  --ds-border-default: rgb(255 255 255 / 19%);
+  --ds-border-strong: rgb(255 255 255 / 46%);
+  --ds-success: #8be1b4;
+  --ds-warning: #f5c480;
+  --ds-danger: #ff9ca5;
+  --ds-shadow-dialog: 0 16px 64px rgb(0 0 0 / 55%);
+  --ds-panel: rgb(35 35 35 / 95%);
+  --ds-frame: rgb(26 26 26 / 40%);
+  --ds-frame-edge: rgb(255 255 255 / 14%);
 }
 
 * {
@@ -173,7 +113,7 @@ body {
   min-height: 100vh;
   margin: 0;
   overflow-x: hidden;
-  background: var(--ds-bg-elevated-strong);
+  background: var(--ds-bg-page);
   color: var(--ds-text-default);
   font-family: var(--ds-font-sans);
   transition:
@@ -213,41 +153,4 @@ textarea::placeholder {
 ::selection {
   background: var(--ds-accent-soft);
   color: var(--ds-text-strong);
-}
-
-.ds-roadmap-hero-card [class*='text-sky-300'] {
-  color: var(--ds-accent-strong) !important;
-}
-
-.ds-roadmap-shell input[type='number'] {
-  border-color: var(--ds-border-default) !important;
-  background: var(--ds-bg-elevated-strong) !important;
-  color: var(--ds-text-strong) !important;
-}
-
-.ds-roadmap-shell input[type='range'] {
-  accent-color: var(--ds-accent);
-}
-
-.ds-roadmap-tooltip
-  :is(
-    .bg-black,
-    [class*='bg-black/30'],
-    [class*='bg-black/40'],
-    [class*='bg-slate-700/40'],
-    [class*='bg-slate-700/60']
-  ) {
-  background: var(--ds-bg-soft) !important;
-}
-
-html[data-color-mode='light'] .ds-roadmap-shell .roadmap-time-header,
-html[data-theme='light'] .ds-roadmap-shell .roadmap-time-header {
-  background: var(--ds-bg-elevated-strong) !important;
-  color: var(--ds-text-strong) !important;
-}
-
-html[data-color-mode='light'] .ds-roadmap-shell .roadmap-project-label,
-html[data-theme='light'] .ds-roadmap-shell .roadmap-project-label {
-  background: rgba(255, 255, 255, 0.84) !important;
-  color: #0f172a !important;
 }

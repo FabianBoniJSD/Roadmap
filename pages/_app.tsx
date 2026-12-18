@@ -4,7 +4,8 @@ import type { AppProps } from 'next/app';
 import './css/design-system.css';
 import './css/globals.css';
 import './css/workspace.css';
-import './css/control-room.css';
+import './css/shell.css';
+import './css/roadmap.css';
 import { INSTANCE_COOKIE_NAME, INSTANCE_QUERY_PARAM } from '@/utils/instanceConfig';
 import SiteFooter from '@/components/SiteFooter';
 import SiteHeader from '@/components/SiteHeader';
@@ -31,7 +32,7 @@ function RoadmapApp({ Component, pageProps }: AppProps): JSX.Element {
 
     try {
       const cookies = document.cookie || '';
-      const match = cookies.match(new RegExp(`(?:^|;\s*)${INSTANCE_COOKIE_NAME}=([^;\s]+)`, 'i'));
+      const match = cookies.match(new RegExp(`(?:^|;\\s*)${INSTANCE_COOKIE_NAME}=([^;\\s]+)`, 'i'));
       const current = match && match[1] ? decodeURIComponent(match[1]) : '';
       if (current !== slug) {
         document.cookie = `${INSTANCE_COOKIE_NAME}=${encodeURIComponent(slug)}; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}`;
@@ -58,7 +59,7 @@ function RoadmapApp({ Component, pageProps }: AppProps): JSX.Element {
           <div className="deco-line-left" />
           <div className="deco-line-right" />
 
-          <div className="fixed top-0 w-full">
+          <div className="maintenance-nav fixed top-0 w-full">
             <SiteHeader />
           </div>
 
@@ -102,7 +103,6 @@ function RoadmapApp({ Component, pageProps }: AppProps): JSX.Element {
           <div className="fixed bottom-0 w-full">
             <SiteFooter />
           </div>
-          <ActivityIndicator />
         </main>
       </>
     );
@@ -119,11 +119,20 @@ function RoadmapApp({ Component, pageProps }: AppProps): JSX.Element {
           type="image/x-icon"
           sizes="16x16 32x32 48x48"
         />
-        <link rel="icon" href={prefixBasePath('/logo.svg')} type="image/svg+xml" sizes="any" />
+        <link
+          rel="icon"
+          href={prefixBasePath('/roadmap-icon.svg')}
+          type="image/svg+xml"
+          sizes="any"
+        />
       </Head>
       <Component {...pageProps} />
-      <ActivityIndicator />
-      <OrbitLauncher />
+      {router.pathname === '/_error' && (
+        <>
+          <ActivityIndicator />
+          <OrbitLauncher />
+        </>
+      )}
     </>
   );
 }

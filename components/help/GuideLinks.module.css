@@ -1,0 +1,57 @@
+.links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--help-gap);
+}
+.links:has(> a:nth-child(4)) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(230px, 42%)), 1fr));
+}
+.links a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  background: var(--ds-panel);
+  border-radius: var(--ds-radius-lg);
+  font-size: 16px;
+  letter-spacing: -0.025em;
+  transition: background-color 160ms;
+}
+.links a:hover {
+  background: var(--ds-bg-elevated-strong);
+}
+.links a svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.links a svg:last-child {
+  margin-left: auto;
+  transition: transform 0.18s;
+}
+.links a:hover svg:last-child {
+  transform: translate(2px, -2px);
+}
+.links small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--ds-text-muted);
+  letter-spacing: 0;
+}
+@container help (max-width: 680px) {
+  .links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container help (max-width: 960px) {
+  .links {
+    gap: 10px;
+  }
+  .links a {
+    padding: 15px 18px;
+    font-size: 15px;
+    gap: 10px;
+    border-radius: 20px;
+  }
+}

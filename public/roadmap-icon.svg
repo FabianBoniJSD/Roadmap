@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <style>
+    .base { fill: #101010 }
+    .bars { fill: #fff }
+    @media (prefers-color-scheme: dark) {
+      .base { fill: #fff }
+      .bars { fill: #101010 }
+    }
+  </style>
+  <rect class="base" width="48" height="48" rx="12"/>
+  <g class="bars" transform="translate(5 5)">
+    <rect x="1" y="4" width="25" height="8" rx="4"/>
+    <rect x="10" y="15" width="27" height="8" rx="4"/>
+    <rect x="1" y="26" width="22" height="8" rx="4"/>
+    <circle cx="33" cy="8" r="4"/>
+  </g>
+</svg>

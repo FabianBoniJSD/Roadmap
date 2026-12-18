@@ -3,7 +3,9 @@ import Link from 'next/link';
 import type { GetServerSideProps } from 'next';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
-import { FiArrowRight, FiExternalLink, FiLayers, FiLock, FiMapPin, FiStar } from 'react-icons/fi';
+import SignInPanel from '@/components/SignInPanel';
+import styles from '@/components/Access.module.css';
+import { FiArrowRight, FiLayers, FiMapPin, FiSettings } from 'react-icons/fi';
 import prisma from '@/lib/prisma';
 import JSDoITLoader from '@/components/JSDoITLoader';
 import SiteHeader from '@/components/SiteHeader';
@@ -231,6 +233,7 @@ const InstancesPage = ({ instances }: LandingPageProps) => {
     let cancelled = false;
 
     const run = async () => {
+      setErrorMessage(null);
       setInstancesLoading(true);
       try {
         const resp = await fetch(buildInstanceAwareUrl('/api/instances/slugs?details=landing'), {
@@ -342,6 +345,8 @@ const InstancesPage = ({ instances }: LandingPageProps) => {
     }
   };
 
+  const refresh = () => setSessionRevision((value) => value + 1);
+
   return (
     <>
       <Head>
@@ -350,239 +355,101 @@ const InstancesPage = ({ instances }: LandingPageProps) => {
       <div className="ds-page-shell before:[position:absolute] before:[inset:0] before:[z-index:0] before:[pointer-events:none] before:[background-size:56px_56px] after:[position:absolute] after:[right:-10%] after:[bottom:-25%] after:[left:-10%] after:[z-index:0] after:[height:38vh] after:[pointer-events:none] [position:relative] [isolation:isolate] [display:flex] [min-height:100vh] [flex-direction:column] [overflow:hidden] [background:var(--ds-bg-page)] [color:var(--ds-text-default)] [font-family:var(--ds-font-sans)] [&>*]:[position:relative] [&>*]:[z-index:1]">
         <SiteHeader activeRoute="instances" />
 
-        <main className="ds-page-main [flex:1]">
-          <section className="ds-container [width:min(1280px,_calc(100%_-_48px))] [margin-inline:auto] max-[760px]:[width:min(100%_-_32px,_1280px)] [display:grid] [grid-template-columns:minmax(0,_0.82fr)_minmax(460px,_1.18fr)] [align-items:center] [gap:clamp(36px,_6vw,_88px)] [padding-block:clamp(42px,_6vw,_72px)] max-[1000px]:[grid-template-columns:1fr] max-[760px]:[padding-block:34px_46px]">
-            <div className="ds-hero-content [max-width:640px]">
-              <div className="ds-eyebrow [display:inline-flex] [width:fit-content] [align-items:center] [gap:10px] [padding:9px_15px] [border:1px_solid_var(--ds-border-strong)] [border-radius:var(--ds-radius-pill)] [background:var(--ds-accent-soft)] [color:var(--ds-text-strong)] [font-size:0.75rem] [font-weight:600] [letter-spacing:normal] [text-transform:none] [&_svg]:[color:var(--ds-accent-strong)]">
-                <FiStar className="ds-icon-sm [flex:0_0_auto] [width:1rem] [height:1rem]" />
-                Instanzübersicht
-              </div>
-
-              <h1 className="ds-hero-title [max-width:650px] [margin:26px_0_20px] [color:var(--ds-text-strong)] [font-size:clamp(2.5rem,_5vw,_4.25rem)] [font-weight:600] [letter-spacing:-0.06em] [line-height:0.98] [text-wrap:balance]">
-                Wähle deine{' '}
-                <span className="ds-accent-text [background:var(--ds-accent)]">
-                  Roadmap-Instanz
-                </span>
-              </h1>
-              <p className="ds-hero-copy [max-width:570px] [margin:0] [color:var(--ds-text-default)] [font-size:1.0625rem] [line-height:1.7]">
-                Deine freigegebenen Roadmaps stehen direkt zur Auswahl. Ein Klick verbindet dich mit
-                der passenden Instanz.
-              </p>
-            </div>
-
-            <aside
-              className="ds-instance-spotlight [position:relative] [overflow:hidden] [padding:clamp(22px,_3vw,_30px)] [border:1px_solid_var(--ds-border-strong)] [border-radius:28px] [background:var(--ds-bg-elevated-strong)] before:[position:absolute] before:[inset:0] before:[pointer-events:none] [&>*]:[position:relative]"
-              aria-label="Direkte Instanzauswahl"
-            >
-              <div className="[display:flex] [align-items:center] [justify-content:space-between] [gap:16px] [margin-bottom:20px]">
+        <main className={styles.main}>
+          {!authChecked || !authed ? (
+            <SignInPanel
+              title="Deine Roadmaps"
+              description="Melde dich mit deinem Microsoft-Konto an. Danach kannst du aus den für dich freigegebenen Roadmap-Instanzen wählen."
+              loading={!authChecked}
+              enabled={entraEnabled}
+              status={authStatus}
+              onLogin={startSso}
+              onRefresh={() => {
+                setAuthChecked(false);
+                refresh();
+              }}
+            />
+          ) : (
+            <section className={styles.directory}>
+              <header>
                 <div>
-                  <p className="[margin:0_0_7px] [color:var(--ds-accent-strong)] [font-size:0.72rem] [font-weight:600] [letter-spacing:normal] [text-transform:none]">
-                    Deine Roadmaps
+                  <h1>Deine Roadmaps</h1>
+                  <p aria-live="polite">
+                    {visibleInstances.length === 1
+                      ? 'Eine freigegebene Instanz'
+                      : visibleInstances.length + ' freigegebene Instanzen'}
                   </p>
-                  <h2 className="[margin:0] [color:var(--ds-text-strong)] [font-size:clamp(1.4rem,_2.4vw,_1.9rem)] [font-weight:600] [letter-spacing:-0.04em]">
-                    Direkt einsteigen
-                  </h2>
                 </div>
-                {authChecked && authed ? (
-                  <span className="[display:grid] [min-width:48px] [height:48px] [place-items:center] [padding-inline:12px] [border:1px_solid_var(--ds-border-strong)] [border-radius:16px] [background:var(--ds-accent-soft)] [color:var(--ds-text-strong)] [font-size:1.05rem] [font-weight:600]">
-                    {visibleInstances.length}
-                  </span>
-                ) : (
-                  <div className="[display:grid] [width:48px] [height:48px] [place-items:center] [border:1px_solid_var(--ds-border-default)] [border-radius:16px] [background:var(--ds-bg-soft)] [color:var(--ds-accent-strong)]">
-                    <FiLock className="[width:1.2rem] [height:1.2rem]" />
-                  </div>
+                {canManageInstances && (
+                  <Link className="pill-button is-primary" href="/admin/instances">
+                    <FiSettings aria-hidden="true" />
+                    Instanzen verwalten
+                  </Link>
                 )}
-              </div>
-
-              {!authChecked ? (
-                <div className="[display:flex] [justify-content:center] [padding-block:34px]">
-                  <JSDoITLoader sizeRem={2} message={authStatus || 'Anmeldung wird geprüft ...'} />
-                </div>
-              ) : authed ? (
-                <>
-                  {visibleInstances.length ? (
-                    <div className="[display:grid] [gap:10px]">
-                      {visibleInstances.map((instance) => (
-                        <button
-                          key={instance.slug}
-                          type="button"
-                          onClick={() => openInstance(instance)}
-                          disabled={selectingSlug !== null}
-                          className="group [display:grid] [width:100%] [grid-template-columns:48px_minmax(0,_1fr)_34px] [align-items:center] [gap:14px] [padding:13px_14px] [border:1px_solid_var(--ds-border-default)] [border-radius:17px] [background:color-mix(in_srgb,_var(--ds-bg-elevated-strong)_88%,_transparent)] [color:var(--ds-text-strong)] [text-align:left] [transition:transform_var(--ds-duration-fast)_var(--ds-ease-out),_border-color_var(--ds-duration-fast)_var(--ds-ease-out),_background_var(--ds-duration-fast)_var(--ds-ease-out),_box-shadow_var(--ds-duration-fast)_var(--ds-ease-out)] hover:[border-color:var(--ds-accent-strong)] hover:[background:var(--ds-bg-elevated-strong)] disabled:[cursor:wait] disabled:[opacity:0.65]"
-                        >
-                          <span className="[display:grid] [width:48px] [height:48px] [place-items:center] [border-radius:15px] [background:var(--ds-accent)] [color:var(--ds-text-inverse)] [font-size:0.8rem] [font-weight:600] [letter-spacing:normal]">
-                            {instance.displayName.slice(0, 1)}
-                          </span>
-                          <span className="[min-width:0]">
-                            <strong className="[display:block] [overflow:hidden] [font-size:1.05rem] [font-weight:600] [text-overflow:ellipsis] [white-space:nowrap]">
-                              {instance.displayName}
-                            </strong>
-                            <small className="[display:block] [overflow:hidden] [margin-top:3px] [color:var(--ds-text-muted)] [font-size:0.78rem] [text-overflow:ellipsis] [white-space:nowrap]">
-                              {instance.department || 'Allgemeine Roadmap'}
-                            </small>
-                          </span>
-                          <FiArrowRight className="[width:1.15rem] [height:1.15rem] [color:var(--ds-accent-strong)] [transition:transform_var(--ds-duration-fast)_var(--ds-ease-out)] " />
-                        </button>
-                      ))}
-                    </div>
-                  ) : instancesLoading ? (
-                    <div className="[display:flex] [justify-content:center] [padding-block:28px]">
-                      <JSDoITLoader sizeRem={1.8} message="Instanzen werden geladen ..." />
-                    </div>
-                  ) : (
-                    <div className="[padding:20px] [border:1px_dashed_var(--ds-border-default)] [border-radius:17px] [background:var(--ds-bg-soft)] [text-align:center]">
-                      <strong className="[display:block] [color:var(--ds-text-strong)]">
-                        Keine freigegebenen Instanzen
-                      </strong>
-                      <p className="[margin:7px_0_0] [color:var(--ds-text-muted)] [font-size:0.85rem] [line-height:1.55]">
-                        {canManageInstances
-                          ? 'Lege die erste Roadmap-Instanz in der Verwaltung an.'
-                          : 'Für dein Konto ist aktuell keine Roadmap freigegeben.'}
-                      </p>
-                    </div>
-                  )}
-
-                  {errorMessage ? (
-                    <p className="[margin:14px_0_0] [padding:12px_14px] [border:1px_solid_color-mix(in_srgb,_var(--ds-danger)_38%,_transparent)] [border-radius:14px] [background:color-mix(in_srgb,_var(--ds-danger)_12%,_transparent)] [color:var(--ds-danger)] [font-size:0.8rem]">
-                      {errorMessage}
-                    </p>
-                  ) : null}
-
-                  {canManageInstances ? (
-                    <Link
-                      href="/admin/instances"
-                      className="[display:inline-flex] [align-items:center] [gap:8px] [margin-top:16px] [color:var(--ds-text-default)] [font-size:0.82rem] [font-weight:600] hover:[color:var(--ds-accent-strong)]"
-                    >
-                      Instanzen verwalten
-                      <FiExternalLink className="[width:0.9rem] [height:0.9rem]" />
-                    </Link>
-                  ) : null}
-                </>
-              ) : (
-                <div className="[padding:20px] [border:1px_solid_var(--ds-border-default)] [border-radius:18px] [background:color-mix(in_srgb,_var(--ds-bg-elevated-strong)_84%,_transparent)]">
-                  <p className="[margin:0] [color:var(--ds-text-default)] [font-size:0.9rem] [line-height:1.6]">
-                    Melde dich an, damit wir dir deine freigegebenen Roadmap-Instanzen anzeigen
-                    können.
-                  </p>
-                  <div className="[display:grid] [gap:10px] [margin-top:17px]">
-                    {entraEnabled ? (
-                      <button
-                        type="button"
-                        onClick={startSso}
-                        className="ds-button [display:inline-flex] [min-height:52px] [align-items:center] [justify-content:center] [gap:10px] [padding-inline:22px] [border:1px_solid_transparent] [border-radius:15px] [background:var(--ds-accent)] [color:var(--ds-text-inverse)] [font-weight:600] "
-                      >
-                        Mit Microsoft anmelden
-                        <FiArrowRight className="[width:1rem] [height:1rem]" />
-                      </button>
-                    ) : (
-                      <span className="[display:flex] [min-height:52px] [align-items:center] [justify-content:center] [padding-inline:18px] [border:1px_solid_var(--ds-border-default)] [border-radius:15px] [background:var(--ds-bg-soft)] [color:var(--ds-text-muted)] [font-size:0.85rem] [font-weight:600] [text-align:center]">
-                        Microsoft SSO ist nicht konfiguriert
-                      </span>
-                    )}
-                    <Link
-                      href="/help"
-                      className="[display:inline-flex] [min-height:46px] [align-items:center] [justify-content:center] [color:var(--ds-text-default)] [font-size:0.85rem] [font-weight:600] hover:[color:var(--ds-accent-strong)]"
-                    >
-                      Hilfe entdecken
-                    </Link>
-                  </div>
-                </div>
-              )}
-            </aside>
-          </section>
-
-          {authChecked && authed ? (
-            <section className="ds-container [width:min(1280px,_calc(100%_-_48px))] [margin-inline:auto] max-[760px]:[width:min(100%_-_32px,_1280px)] [padding-block:20px_88px]">
-              <div className="[display:flex] [align-items:end] [justify-content:space-between] [gap:24px] [margin-bottom:26px] max-[760px]:[align-items:flex-start] max-[760px]:[flex-direction:column]">
-                <div>
-                  <p className="[margin:0_0_10px] [color:var(--ds-accent-strong)] [font-size:0.72rem] [font-weight:600] [letter-spacing:normal] [text-transform:none]">
-                    Alle verfügbaren Roadmaps
-                  </p>
-                  <h2 className="[margin:0] [color:var(--ds-text-strong)] [font-size:clamp(1.8rem,_3.5vw,_2.6rem)] [font-weight:600] [letter-spacing:-0.05em]">
-                    Deine Instanzen
-                  </h2>
-                </div>
-                <p className="[max-width:520px] [margin:0] [color:var(--ds-text-muted)] [font-size:0.9rem] [line-height:1.6]">
-                  Es werden ausschließlich Instanzen angezeigt, für die dein Konto freigeschaltet
-                  ist.
-                </p>
-              </div>
-
-              <div className="ds-instance-grid [display:grid] [grid-template-columns:repeat(3,_minmax(0,_1fr))] [gap:18px] max-[1100px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[700px]:[grid-template-columns:1fr]">
-                {visibleInstances.map((instance) => (
-                  <article
-                    key={instance.slug}
-                    className="group [position:relative] [display:flex] [min-height:300px] [overflow:hidden] [flex-direction:column] [padding:24px] [border:1px_solid_var(--ds-border-default)] [border-radius:24px] [background:var(--ds-bg-elevated-strong)] [transition:transform_var(--ds-duration-base)_var(--ds-ease-out),_border-color_var(--ds-duration-base)_var(--ds-ease-out),_box-shadow_var(--ds-duration-base)_var(--ds-ease-out)] before:[position:absolute] before:[top:0] before:[right:0] before:[left:0] before:[height:3px] hover:[border-color:var(--ds-border-strong)] "
-                  >
-                    <div className="[display:flex] [align-items:center] [justify-content:space-between] [gap:16px]">
-                      <div className="[display:grid] [width:54px] [height:54px] [place-items:center] [border:1px_solid_var(--ds-border-strong)] [border-radius:17px] [background:var(--ds-accent-soft)] [color:var(--ds-accent-strong)]">
-                        <FiLayers className="[width:1.35rem] [height:1.35rem]" />
-                      </div>
-                      <span className="[color:var(--ds-text-muted)] [font-size:0.72rem] [font-weight:600] [letter-spacing:normal] [text-transform:none]">
-                        {instance.slug}
-                      </span>
-                    </div>
-
-                    <h3 className="[margin:22px_0_0] [color:var(--ds-text-strong)] [font-size:1.45rem] [font-weight:600] [letter-spacing:-0.035em] [line-height:1.15]">
-                      {instance.displayName}
-                    </h3>
-                    {instance.description ? (
-                      <p className="[margin:11px_0_0] [color:var(--ds-text-default)] [font-size:0.85rem] [line-height:1.6]">
-                        {instance.description}
-                      </p>
-                    ) : null}
-
-                    {instance.department ? (
-                      <div className="[display:flex] [flex-wrap:wrap] [gap:8px] [margin-top:16px]">
-                        <span className="[display:inline-flex] [align-items:center] [gap:6px] [padding:7px_10px] [border:1px_solid_var(--ds-border-default)] [border-radius:999px] [background:var(--ds-bg-soft)] [color:var(--ds-text-default)] [font-size:0.72rem] [font-weight:600]">
-                          <FiMapPin className="[width:0.85rem] [height:0.85rem] [color:var(--ds-accent-strong)]" />
-                          {instance.department}
-                        </span>
-                      </div>
-                    ) : null}
-
+              </header>
+              {errorMessage && <p role="alert">{errorMessage}</p>}
+              <div className={styles.list} aria-busy={instancesLoading}>
+                {visibleInstances.length ? (
+                  visibleInstances.map((instance) => (
                     <button
                       type="button"
-                      onClick={() => openInstance(instance)}
+                      key={instance.slug}
+                      className={styles.instance}
                       disabled={selectingSlug !== null}
-                      className="[display:inline-flex] [width:100%] [min-height:52px] [align-items:center] [justify-content:space-between] [gap:12px] [margin-top:auto] [padding:12px_16px] [border:1px_solid_transparent] [border-radius:15px] [background:var(--ds-accent)] [color:var(--ds-text-inverse)] [font-weight:600] [transition:transform_var(--ds-duration-fast)_var(--ds-ease-out)] disabled:[cursor:wait] disabled:[opacity:0.6]"
+                      onClick={() => void openInstance(instance)}
                     >
-                      {selectingSlug === instance.slug
-                        ? 'Roadmap wird geöffnet ...'
-                        : 'Roadmap öffnen'}
-                      <FiArrowRight className="[width:1rem] [height:1rem]" />
+                      <span className={styles.icon}>
+                        <FiLayers aria-hidden="true" />
+                      </span>
+                      <span className={styles.info}>
+                        <span className={styles.title}>
+                          <strong>{instance.displayName}</strong>
+                          <small>{instance.slug}</small>
+                        </span>
+                        {instance.description && <span>{instance.description}</span>}
+                        {instance.department && (
+                          <span className={styles.meta}>
+                            <FiMapPin aria-hidden="true" />
+                            {instance.department}
+                          </span>
+                        )}
+                        <span className={selectingSlug === instance.slug ? undefined : 'sr-only'}>
+                          {selectingSlug === instance.slug
+                            ? 'Roadmap wird geöffnet …'
+                            : 'Roadmap öffnen'}
+                        </span>
+                      </span>
+                      <FiArrowRight aria-hidden="true" />
                     </button>
-                  </article>
-                ))}
+                  ))
+                ) : instancesLoading ? (
+                  <JSDoITLoader sizeRem={2} message="Instanzen werden geladen …" />
+                ) : errorMessage ? (
+                  <button type="button" className="pill-button" onClick={refresh}>
+                    Erneut versuchen
+                  </button>
+                ) : (
+                  <p>
+                    {canManageInstances
+                      ? 'Lege die erste Roadmap-Instanz in der Verwaltung an.'
+                      : 'Für dein Konto ist aktuell keine Roadmap freigegeben.'}
+                  </p>
+                )}
+              </div>
+              <div className={styles.actions}>
+                <Link href="/help/erste-schritte" className="plain-action">
+                  Erste Schritte <FiArrowRight aria-hidden="true" />
+                </Link>
+                <Link href="/feedback" className="plain-action">
+                  Feedback geben <FiArrowRight aria-hidden="true" />
+                </Link>
               </div>
             </section>
-          ) : null}
+          )}
         </main>
-
-        <footer className="ds-footer [border-top:1px_solid_var(--ds-border-subtle)] [background:color-mix(in_srgb,_var(--ds-bg-page)_82%,_transparent)] ">
-          <div className="ds-container [width:min(1280px,_calc(100%_-_48px))] [margin-inline:auto] max-[760px]:[width:min(100%_-_32px,_1280px)] ds-footer-inner [display:flex] [align-items:center] [justify-content:space-between] [gap:var(--ds-space-4)] [padding-block:24px] [color:var(--ds-text-muted)] [font-size:0.875rem] max-[760px]:[align-items:flex-start] max-[760px]:[flex-direction:column]">
-            <span>JSDoIT Roadmap Center</span>
-            <div className="ds-footer-links [display:flex] [flex-wrap:wrap] [align-items:center] [gap:var(--ds-space-4)]">
-              <Link
-                className="ds-footer-link [color:var(--ds-text-muted)] [font-weight:600] [transition:color_var(--ds-duration-fast)_var(--ds-ease-out)] hover:[color:var(--ds-text-strong)]"
-                href="/landing"
-              >
-                Start
-              </Link>
-              <Link
-                className="ds-footer-link [color:var(--ds-text-muted)] [font-weight:600] [transition:color_var(--ds-duration-fast)_var(--ds-ease-out)] hover:[color:var(--ds-text-strong)]"
-                href="/help"
-              >
-                Hilfe
-              </Link>
-              <Link
-                className="ds-footer-link [color:var(--ds-text-muted)] [font-weight:600] [transition:color_var(--ds-duration-fast)_var(--ds-ease-out)] hover:[color:var(--ds-text-strong)]"
-                href="/feedback"
-              >
-                Feedback
-              </Link>
-            </div>
-          </div>
+        <footer className="dashboard-footer">
+          <Link href="/help">Hilfe zur Anmeldung</Link>
+          <span>JSDoIT Roadmap Center</span>
         </footer>
       </div>
     </>
@@ -600,16 +467,16 @@ export const getServerSideProps: GetServerSideProps<LandingPageProps> = async (c
     cookie: typeof ctx.req.headers.cookie === 'string' ? ctx.req.headers.cookie : undefined,
   };
 
-  const records = await prisma.roadmapInstance.findMany({
-    include: { hosts: true },
-    orderBy: { displayName: 'asc' },
-  });
-
   if (!session) {
     return {
       props: { instances: [] },
     };
   }
+
+  const records = await prisma.roadmapInstance.findMany({
+    include: { hosts: true },
+    orderBy: { displayName: 'asc' },
+  });
 
   if (await isDbSuperAdminSession(session)) {
     const instances: LandingInstance[] = records.map((record) => {

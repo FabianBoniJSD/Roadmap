@@ -11,6 +11,44 @@
   font-family: var(--ds-font-sans);
 }
 
+.inline {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.inline .panel {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: calc(100% + 20px);
+  max-height: min(390px, 42dvh);
+  background: var(--ds-bg-elevated-strong);
+  box-shadow: 0 12px 38px rgb(0 0 0 / 15%);
+  transform-origin: left top;
+}
+
+.inline .count {
+  display: grid;
+  margin-left: auto;
+  background: var(--ds-text-strong);
+  color: var(--ds-text-inverse);
+  font-size: 12px;
+}
+
+@media (max-width: 1000px), (max-height: 720px) {
+  .inline .panel {
+    position: static;
+    width: 100%;
+    max-height: 32dvh;
+    box-shadow: none;
+  }
+}
+
+.inline .panel[data-open='false'] {
+  display: none;
+}
+
 .trigger {
   display: inline-flex;
   min-height: 42px;
@@ -115,10 +153,8 @@
   align-items: center;
   gap: 5px;
   color: var(--ds-success);
-  font-size: 0.66rem;
-  font-weight: 850;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .panelHeader span::before {
@@ -153,7 +189,7 @@
   height: 7px;
   margin-top: 6px;
   border-radius: 50%;
-  background: var(--ds-bg-elevated-strong);
+  background: var(--ds-text-muted);
 }
 
 .itemBody {
@@ -171,7 +207,7 @@
 
 .itemTime {
   color: var(--ds-text-muted);
-  font-size: 0.68rem;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 

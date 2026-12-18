@@ -3,7 +3,7 @@ export type ColorMode = 'dark' | 'light';
 export const COLOR_MODE_STORAGE_KEY = 'roadmap-color-mode';
 export const COLOR_MODE_ATTRIBUTE = 'data-color-mode';
 export const THEME_ATTRIBUTE = 'data-theme';
-export const DEFAULT_COLOR_MODE: ColorMode = 'dark';
+export const DEFAULT_COLOR_MODE: ColorMode = 'light';
 
 const isColorMode = (value: string | null | undefined): value is ColorMode => {
   return value === 'dark' || value === 'light';
@@ -52,7 +52,8 @@ export const getColorModeInitScript = (): string => {
 
     try {
       const storedValue = window.localStorage.getItem('${COLOR_MODE_STORAGE_KEY}');
-      const colorMode = storedValue === 'light' || storedValue === 'dark' ? storedValue : fallback;
+      const systemMode = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : fallback;
+      const colorMode = storedValue === 'light' || storedValue === 'dark' ? storedValue : systemMode;
       root.setAttribute('${COLOR_MODE_ATTRIBUTE}', colorMode);
       root.setAttribute('${THEME_ATTRIBUTE}', colorMode);
       root.style.colorScheme = colorMode;

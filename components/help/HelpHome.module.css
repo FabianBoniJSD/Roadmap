@@ -1,0 +1,258 @@
+.search :global(.project-search) {
+  width: clamp(245px, 28cqi, 360px);
+  max-width: 100%;
+}
+.top,
+.bottom {
+  display: grid;
+  gap: var(--help-gap);
+}
+.top {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr);
+}
+.bottom {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr);
+}
+.panel,
+.tour,
+.contact {
+  border-radius: var(--ds-radius-xl);
+  padding: clamp(22px, 2.45cqi, 38px);
+  min-width: 0;
+}
+.panel {
+  background: var(--ds-panel);
+  display: flex;
+  flex-direction: column;
+  padding-block-end: 8px;
+}
+.top .panel {
+  min-height: clamp(350px, 41dvh, 440px);
+}
+.panel h2,
+.tour h2,
+.contact h2 {
+  font-size: clamp(23px, 2.1cqi, 32px);
+  font-weight: 400;
+  letter-spacing: -0.042em;
+  line-height: 1.2;
+}
+.panel h2 {
+  margin-bottom: 16px;
+}
+.panel h2 a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.panel h2 a svg,
+.list svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.65;
+}
+.list {
+  display: grid;
+  grid-auto-rows: 1fr;
+  flex: 1;
+}
+.list li {
+  border-top: 1px solid var(--ds-border-default);
+}
+.list a {
+  display: flex;
+  min-height: 54px;
+  height: 100%;
+  align-items: center;
+  gap: 16px;
+  font-size: 16px;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  padding-block: 10px;
+}
+.list small {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  letter-spacing: 0;
+  color: var(--ds-text-muted);
+}
+.list svg:last-child {
+  margin-left: auto;
+  width: 17px;
+  height: 17px;
+}
+.list a span,
+.list a svg:last-child,
+.panel h2 a svg {
+  transition: transform 170ms var(--ds-ease-out);
+}
+.list a:hover span {
+  transform: translateX(4px);
+}
+.list a:hover svg:last-child,
+.panel h2 a:hover svg {
+  transform: translate(2px, -2px);
+}
+.tour,
+.contact {
+  color: #fff;
+  background: #000;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.tour {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.tour h2 {
+  font-size: clamp(28px, 2.7cqi, 40px);
+}
+.art {
+  width: min(56%, 29dvh);
+  position: absolute;
+  top: -4px;
+  right: 2px;
+  z-index: -1;
+  transition: transform 450ms var(--ds-ease-out);
+}
+.tour:hover .art {
+  transform: rotate(9deg);
+}
+.tour > div {
+  padding-top: clamp(126px, 13.3cqi, 200px);
+}
+.tour p,
+.contact p {
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 10px 0 22px;
+  max-width: 37ch;
+  color: #dedede;
+  text-wrap: pretty;
+}
+.tour :global(.pill-button),
+.contact :global(.pill-button) {
+  color: #111;
+  background: #fff;
+}
+.contact {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: #000 url('../../public/roadmap-folds.webp') center right/cover no-repeat;
+}
+.contact::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 50%);
+  z-index: -1;
+}
+.contact p {
+  color: #f3f3f3;
+}
+.contact > div,
+.contact a,
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: center;
+}
+.contact a {
+  gap: 8px;
+  min-height: 44px;
+}
+.contact a:focus-visible {
+  outline-color: white;
+}
+.contact a:last-child:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.empty {
+  padding-bottom: 18px;
+}
+.empty p {
+  flex-basis: 100%;
+  color: var(--ds-text-muted);
+}
+@container help (max-width:920px) {
+  .contact > div {
+    gap: 6px 12px;
+  }
+  .top,
+  .bottom {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .list a {
+    gap: 12px;
+    font-size: 15px;
+  }
+  .list small {
+    font-size: 13px;
+  }
+  .art {
+    width: min(56%, 193px);
+  }
+  .tour > div {
+    padding-top: 152px;
+  }
+}
+@container help (max-width:680px) {
+  .search,
+  .search :global(.project-search) {
+    width: 100%;
+  }
+  .search input[type='search'] {
+    font-size: 16px;
+  }
+  .top,
+  .bottom {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .top .panel {
+    min-height: 0;
+  }
+  .tour,
+  .contact,
+  .panel {
+    border-radius: 22px;
+    padding: 20px;
+  }
+  .tour h2 {
+    font-size: 24px;
+  }
+  .tour p,
+  .contact p {
+    font-size: 14px;
+    margin-bottom: 16px;
+  }
+  .tour > div {
+    padding: 0;
+    width: 64%;
+  }
+  .art {
+    width: min(40%, 180px);
+    top: 50%;
+    right: 0;
+    translate: 0 -50%;
+  }
+  .panel {
+    padding-bottom: 6px;
+  }
+  .panel h2 {
+    font-size: 21px;
+  }
+  .list a {
+    min-height: 52px;
+  }
+  .list small {
+    line-height: 1.45;
+  }
+}

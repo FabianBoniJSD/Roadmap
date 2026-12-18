@@ -1,0 +1,205 @@
+.main {
+  container: feedback / inline-size;
+  line-height: 1.5;
+  font-size: 14px;
+  color: var(--ds-text-strong);
+  overflow-wrap: anywhere;
+  --gap: 16px;
+}
+.heading,
+.meta,
+.actions,
+.results h2,
+.done {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.heading {
+  justify-content: space-between;
+  margin: 10px 0 26px;
+  gap: 14px;
+}
+.main h1,
+.main h2 {
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  font-weight: 400;
+}
+.main h1 {
+  font-size: clamp(28px, 3.05cqi, 40px);
+}
+.main h2 {
+  font-size: clamp(22px, 2.15cqi, 30px);
+}
+.heading p,
+.results section > p {
+  color: var(--ds-text-muted);
+  max-width: 60ch;
+  margin-top: 10px;
+}
+.content,
+.results,
+.fields,
+.fields label {
+  display: grid;
+  gap: var(--gap);
+  min-width: 0;
+  align-items: start;
+}
+.content {
+  grid-template-columns: minmax(0, 1fr) minmax(304px, 36%);
+}
+.fields,
+.item > div {
+  min-width: 0;
+}
+.results section,
+.content form {
+  border-radius: var(--ds-radius-xl);
+  padding: clamp(22px, 2.4cqi, 32px);
+  min-width: 0;
+  background: var(--ds-panel);
+}
+.results h2 {
+  gap: 12px;
+  padding-bottom: 18px;
+}
+.results h2 span {
+  display: grid;
+  place-items: center;
+  border-radius: 24px;
+  background: var(--ds-text-strong);
+  color: var(--ds-text-inverse);
+  min-width: 34px;
+  min-height: 34px;
+  padding: 2px 9px;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.item {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 18px;
+  border-top: 1px solid var(--ds-border-default);
+  padding: 20px 0;
+  align-items: start;
+}
+.item:last-of-type {
+  padding-bottom: 0;
+}
+.item h3 {
+  font-size: 18px;
+  letter-spacing: -0.025em;
+  margin: 6px 0;
+  line-height: 1.35;
+  font-weight: 550;
+}
+.item p {
+  white-space: pre-line;
+  margin: 8px 0 12px;
+  color: var(--ds-text-default);
+  line-height: 1.6;
+}
+.meta {
+  font-size: 13px;
+  color: var(--ds-text-muted);
+}
+.actions,
+.item .fields {
+  margin-top: 12px;
+}
+.actions button {
+  min-height: 42px;
+}
+.votes,
+.done {
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.votes {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.votes button {
+  background: var(--ds-bg-soft);
+}
+.votes button[aria-pressed='true'] {
+  background: var(--ds-text-strong);
+  color: var(--ds-text-inverse);
+}
+.done {
+  font-size: 12px;
+  color: var(--ds-success);
+}
+.done svg {
+  width: 24px;
+  height: 24px;
+}
+.fields label {
+  gap: 8px;
+}
+.fields input,
+.fields textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: var(--ds-bg-soft);
+  resize: vertical;
+  font-size: 15px;
+}
+.content form h2 {
+  padding: 24px;
+  background: #000 url('../public/roadmap-folds.webp') center/cover;
+  color: white;
+  border-radius: 18px;
+}
+.alert {
+  color: var(--ds-danger);
+  margin-block: 12px;
+}
+@container feedback (max-width:865px) {
+  .content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .content form {
+    grid-row: 1;
+  }
+  .fields input,
+  .fields textarea {
+    font-size: 16px;
+  }
+  .fields textarea {
+    height: 100px;
+  }
+  .content form h2 {
+    padding: 16px;
+  }
+}
+@container feedback (max-width:540px) {
+  .item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .votes,
+  .done {
+    flex-direction: row;
+    justify-self: start;
+    gap: 12px;
+  }
+  .heading {
+    margin-block: 16px;
+  }
+  .results section,
+  .content form {
+    padding: 18px;
+    border-radius: 22px;
+  }
+  .actions {
+    gap: 4px 10px;
+  }
+}

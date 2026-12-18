@@ -1,0 +1,38 @@
+.object {
+  display: block;
+  aspect-ratio: 1;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: 200% 200%;
+  mix-blend-mode: screen;
+}
+
+.timeline,
+.search,
+.pointer,
+.tiles {
+  background-image: url('../../public/roadmap-guide.webp');
+}
+
+.compass,
+.done,
+.plane,
+.lock {
+  background-image: url('../../public/roadmap-help.webp');
+}
+
+.search,
+.done {
+  background-position: 100% 0;
+}
+
+.pointer,
+.plane {
+  background-position: 0 100%;
+}
+
+.tiles,
+.lock {
+  background-position: 100% 100%;
+}
