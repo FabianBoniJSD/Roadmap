@@ -565,6 +565,9 @@
   margin: 24px 0;
   max-width: 620px;
 }
+.picker :global(.ds-picker-results) {
+  position: relative;
+}
 .editSetting input {
   background: var(--ds-bg-soft);
   border: 1px solid var(--ds-border-default);
