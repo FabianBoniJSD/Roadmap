@@ -1,3 +1,5 @@
+import { ProjectSaveError } from '@/utils/projectForm';
+import { adminHome } from '@/utils/adminProjects';
 import { useRouter } from 'next/router';
 import { forceServerSideRendering } from '@/utils/serverRendering';
 
@@ -10,10 +12,15 @@ import withAdminAuth from '@/components/withAdminAuth';
 import { Category, InstanceBadgeOption, Project } from '@/types';
 import { buildInstanceAwareUrl } from '@/utils/auth';
 import { INSTANCE_QUERY_PARAM } from '@/utils/instanceConfig';
-import { buildProjectSaveNoticeQuery, countUniqueMirrorTargets } from '@/utils/projectSaveNotice';
+import {
+  buildProjectSaveNoticeQuery,
+  countUniqueMirrorTargets,
+  hasUnconfirmedAccounts,
+} from '@/utils/projectSaveNotice';
 
 const NewProjectPage: FC = () => {
   const router = useRouter();
+  const home = adminHome(router.query, 'projects');
   const instanceQuery = router.query?.[INSTANCE_QUERY_PARAM];
   const instanceSlug = Array.isArray(instanceQuery) ? instanceQuery[0] : instanceQuery || null;
   const [categories, setCategories] = useState<Category[]>([]);
@@ -75,12 +82,11 @@ const NewProjectPage: FC = () => {
         setInstanceBadgeOptionsError(
           instancesResponse.ok
             ? null
-            : 'Spiegelziele konnten nicht geladen werden. Laden Sie die Seite erneut.'
+            : 'Spiegelziele konnten nicht geladen werden. Lade die Seite erneut.'
         );
-      } catch (err) {
-        console.error('Error fetching categories:', err);
+      } catch {
         if (cancelled) return;
-        setError('Kategorien konnten nicht geladen werden. Bitte versuchen Sie es erneut.');
+        setError('Kategorien konnten nicht geladen werden. Bitte versuche es erneut.');
       } finally {
         if (cancelled) return;
         setLoading(false);
@@ -95,69 +101,55 @@ const NewProjectPage: FC = () => {
   }, [router.asPath]);
 
   const handleCancel = () => {
-    router.push({ pathname: '/admin', query: router.query });
+    void router.push(home);
   };
 
   const handleSubmit = async (project: Project) => {
-    try {
-      const response = await fetch(buildInstanceAwareUrl('/api/projects'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        credentials: 'same-origin',
-        body: JSON.stringify(project),
-      });
+    const response = await fetch(buildInstanceAwareUrl('/api/projects'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify(project),
+    });
 
-      if (!response.ok) {
-        const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error || 'Projekt konnte nicht gespeichert werden.');
-      }
+    if (!response.ok) throw new ProjectSaveError(response.status);
 
-      const mirrorTargetInstanceSlugs = (
-        project as Project & { mirrorTargetInstanceSlugs?: unknown }
-      ).mirrorTargetInstanceSlugs;
-      await router.push({
-        pathname: '/admin',
-        query: buildProjectSaveNoticeQuery(router.query, {
-          action: 'created',
-          publishedCount: countUniqueMirrorTargets(mirrorTargetInstanceSlugs, instanceSlug),
-        }),
-      });
-    } catch (err) {
-      console.error('Error saving project:', err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Projekt konnte nicht gespeichert werden. Bitte prüfen Sie die Eingaben.'
-      );
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      throw err instanceof Error ? err : new Error('Projekt konnte nicht gespeichert werden.');
-    }
+    const saved = await response.json().catch(() => null);
+    await router.push({
+      pathname: '/admin',
+      query: buildProjectSaveNoticeQuery(home.query, {
+        action: 'created',
+        publishedCount: countUniqueMirrorTargets(saved?.mirrorTargetInstanceSlugs, instanceSlug),
+        accountsUnconfirmed: hasUnconfirmedAccounts(project, saved),
+      }),
+    });
   };
 
   return (
     <AdminSubpageLayout
       title="Neues Projekt erstellen"
-      description="Legen Sie ein Projekt mit allen relevanten Informationen an. Pflichtfelder sind markiert, weitere Angaben können später ergänzt werden."
-      breadcrumbs={[{ label: 'Admin', href: '/admin' }, { label: 'Projekte' }, { label: 'Neu' }]}
+      breadcrumbs={[
+        { label: 'Admin', href: home },
+        { label: 'Projekte', href: home },
+        { label: 'Neu' },
+      ]}
     >
       {loading ? (
         <section className="flex items-center justify-center rounded-3xl border border-slate-800/70 bg-slate-950/70 px-6 py-16 ">
           <JSDoITLoader message="Kategorien werden geladen …" />
         </section>
+      ) : error ? (
+        <div role="alert" className="workspace-state">
+          <p>{error}</p>
+          <button type="button" className="pill-button" onClick={() => router.reload()}>
+            Erneut versuchen
+          </button>
+        </div>
       ) : (
-        <section className="rounded-3xl border border-slate-800/70 bg-slate-950/70 px-6 py-8 sm:px-9">
-          {error && (
-            <div
-              className="mb-6 rounded-2xl border border-rose-500/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100"
-              role="alert"
-              aria-live="assertive"
-            >
-              {error}
-            </div>
-          )}
+        <section>
           <ProjectForm
             categories={categories}
             instanceBadgeOptions={instanceBadgeOptions}

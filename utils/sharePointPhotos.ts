@@ -1,3 +1,42 @@
+import {
+  SHAREPOINT_PEOPLE_PICKER_SCOPE_PARAM,
+  SHAREPOINT_PEOPLE_PICKER_GLOBAL_SCOPE,
+} from './sharePointPeoplePickerSource';
+
+// Only signed requests from the photo API may select the configured directory
+// connection for these read-only paths. Never take a server URL from a profile.
+export function isDirectoryPhotoRead(path: string, method: string, trusted: boolean) {
+  return (
+    trusted &&
+    method === 'GET' &&
+    (isProfilePictureFile(path) ||
+      /^\/_layouts\/15\/userphoto\.aspx$/i.test(path) ||
+      /^\/_api\/SP\.UserProfiles\.PeopleManager\/GetPropertiesFor\(accountName=@v\)$/i.test(path))
+  );
+}
+
+export function directoryPhotoUrl(url: string) {
+  return (
+    url +
+    (url.includes('?') ? '&' : '?') +
+    SHAREPOINT_PEOPLE_PICKER_SCOPE_PARAM +
+    '=' +
+    SHAREPOINT_PEOPLE_PICKER_GLOBAL_SCOPE
+  );
+}
+
+export function photoTargets(path: string | null, accountName: string, size: string) {
+  const targets = new Set<string>();
+  if (path) targets.add(path);
+  if (accountName) {
+    targets.add(photoHandlerPath(accountName, size));
+    // Some on-premise handlers accept the original network login but reject its claims wrapper.
+    const bare = accountName.replace(/^i:0#\.(?:w\||f\|membership\|)/i, '');
+    if (bare && bare !== accountName) targets.add(photoHandlerPath(bare, size));
+  }
+  return targets;
+}
+
 // Only server-relative SharePoint photo paths are sent to the configured proxy.
 // A profile's PictureUrl can name a different host. Never forward credentials to it.
 export function isProfilePictureFile(path: string) {

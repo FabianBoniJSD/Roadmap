@@ -13,11 +13,25 @@ export function normalizePersonName(name: string) {
 
 export function explicitAccount(name: string): string | null {
   const value = name.trim();
+  if (/[\u0000-\u001f\u007f]/.test(value)) return null;
   const mail = value.match(/<([^<>\s@]+@[^<>\s@]+)>$/);
   if (mail) return mail[1];
-  if (/^(?:i:0#\.[fw]\|[^\s]+|[^\\\s|]+\\[^\\\s|]+|[^\s@|<>]+@[^\s@|<>]+)$/i.test(value))
+  if (
+    /^(?:i:0(?:#\.[fw]|[a-z\d#]\.t)\|[^\s<>]+|[^\\\s|]+\\[^\\\s|]+|[^\s@|<>]+@[^\s@|<>]+)$/i.test(
+      value
+    )
+  )
     return value;
   return null;
+}
+
+export function directoryAccount(...values: unknown[]): string | undefined {
+  for (const raw of values) {
+    if (typeof raw !== 'string') continue;
+    const account = explicitAccount(raw);
+    if (account && account.length <= 255) return account;
+  }
+  return undefined;
 }
 
 // Keep the account selected in the directory. The display name alone may
@@ -29,13 +43,12 @@ export function normalizeTeamMembers(value: unknown): TeamMember[] {
     const name = typeof member.name === 'string' ? member.name.trim() : '';
     if (!name) return [];
     const role = (typeof member.role === 'string' && member.role.trim()) || 'Teammitglied';
-    const identifier =
-      typeof member.userIdentifier === 'string' && explicitAccount(member.userIdentifier);
+    const identifier = directoryAccount(member.userIdentifier);
     return [
       {
         name,
         role,
-        ...(identifier && identifier.length <= 255 ? { userIdentifier: identifier } : {}),
+        ...(identifier ? { userIdentifier: identifier } : {}),
       },
     ];
   });
@@ -48,7 +61,7 @@ export function uniquePhotoAccount(name: string, people: DirectoryEntry[]) {
   const matches = new Map<string, string>();
   for (const person of people) {
     if (normalizePersonName(person.name).toLowerCase() !== key) continue;
-    const account = person.userIdentifier?.trim() || person.email?.trim();
+    const account = directoryAccount(person.userIdentifier, person.email);
     if (!account) return null;
     matches.set(account.toLowerCase(), account);
   }
@@ -72,30 +85,37 @@ export function projectPeople(projects: Project[]) {
     byName.set(key, entries);
   }
   for (const project of projects) {
-    add({ name: project.projektleitung, imageUrl: project.projektleitungImageUrl });
+    add({
+      name: project.projektleitung,
+      userIdentifier: directoryAccount(project.projektleitungIdentifier),
+      imageUrl: project.projektleitungImageUrl,
+    });
     project.teamMembers?.forEach(add);
   }
   return Array.from(byName.values()).flatMap((entries) => Array.from(entries.values()));
 }
 
-// Use the same lazy, authenticated URL in the timeline, tiles and details.
-// Mirrored projects must request their pictures in the *viewer's* instance.
+// Keep all photos in the viewer's instance, including mirrored projects.
+export function personPhotoUrl(slug: string, name: string, userIdentifier?: string) {
+  const person = directoryAccount(userIdentifier) || name?.trim();
+  if (!slug || !person) return null;
+  const query = new URLSearchParams({ person, roadmapInstance: slug });
+  return prefixBasePath('/api/user-photo') + '?' + query.toString();
+}
+
 export function withProjectPhotos(project: Project, slug: string): Project {
-  const picture = (name: string, userIdentifier?: string) => {
-    const person = userIdentifier?.trim() || name?.trim();
-    if (!person) return null;
-    const query = new URLSearchParams({ person, roadmapInstance: slug });
-    return prefixBasePath('/api/user-photo') + '?' + query.toString();
-  };
   const lead = project.projektleitung?.trim();
-  const matchingAccount = lead && uniquePhotoAccount(lead, project.teamMembers ?? []);
+  const matchingAccount =
+    lead &&
+    (directoryAccount(project.projektleitungIdentifier) ||
+      uniquePhotoAccount(lead, project.teamMembers ?? []));
   return {
     ...project,
     projektleitungImageUrl:
-      project.projektleitungImageUrl || picture(lead, matchingAccount || undefined),
+      project.projektleitungImageUrl || personPhotoUrl(slug, lead, matchingAccount || undefined),
     teamMembers: (project.teamMembers ?? []).map((member) => ({
       ...member,
-      imageUrl: member.imageUrl || picture(member.name, member.userIdentifier),
+      imageUrl: member.imageUrl || personPhotoUrl(slug, member.name, member.userIdentifier),
     })),
   };
 }

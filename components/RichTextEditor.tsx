@@ -8,6 +8,7 @@ interface RichTextEditorProps {
   placeholder?: string;
   disabled?: boolean;
   error?: boolean;
+  required?: boolean;
   className?: string;
 }
 
@@ -32,6 +33,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   placeholder,
   disabled = false,
   error = false,
+  required = false,
   className,
 }) => {
   const plainValue = useMemo(
@@ -50,6 +52,9 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     >
       <textarea
         id={id}
+        aria-invalid={error}
+        aria-describedby={error && id ? id + '-error' : undefined}
+        required={required}
         value={plainValue}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}

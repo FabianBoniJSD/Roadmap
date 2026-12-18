@@ -1,3 +1,5 @@
+import { CheckInstance, InstanceBadge } from '@/components/admin/InstanceHealth';
+import styles from '@/components/admin/Instances.module.css';
 import clsx from 'clsx';
 import { forceServerSideRendering } from '@/utils/serverRendering';
 
@@ -42,7 +44,6 @@ const InstanceHealthPage = () => {
   const { slug } = router.query;
   const [instance, setInstance] = useState<RoadmapInstanceSummary | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [ignoreBusy, setIgnoreBusy] = useState<Record<string, boolean>>({});
   const [showIgnored, setShowIgnored] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -159,29 +160,6 @@ const InstanceHealthPage = () => {
     }
   };
 
-  const triggerRefresh = async () => {
-    if (!slug || typeof slug !== 'string') return;
-    setRefreshing(true);
-    setError(null);
-    try {
-      const resp = await fetch(`/api/instances/${encodeURIComponent(slug)}/health`, {
-        method: 'POST',
-        credentials: 'same-origin',
-      });
-      if (!resp.ok) {
-        const payload = await resp.json().catch(() => null);
-        throw new Error(payload?.error || `Fehler ${resp.status}`);
-      }
-      const data = (await resp.json()) as ApiInstanceResponse;
-      setInstance(data.instance);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unbekannter Fehler';
-      setError(message);
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
   const health = instance?.health;
   const lists = health?.lists;
   const schema = lists?.schemaMismatches || {};
@@ -276,7 +254,8 @@ const InstanceHealthPage = () => {
 
   return (
     <AdminSubpageLayout
-      title={`Health Check für ${slug ?? ''}`}
+      mainClassName={styles.main}
+      title={'Status von ' + (instance?.displayName || slug || 'SharePoint')}
       eyebrow="Admin"
       description="Hier siehst du den aktuellen Zustand der SharePoint-Integration sowie automatisch angelegte Listen."
       breadcrumbs={[
@@ -292,17 +271,7 @@ const InstanceHealthPage = () => {
           >
             Zurück zur Übersicht
           </Link>
-          <button
-            type="button"
-            onClick={triggerRefresh}
-            disabled={refreshing || loading}
-            className={clsx(
-              'rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-400',
-              (refreshing || loading) && 'cursor-not-allowed opacity-60'
-            )}
-          >
-            {refreshing ? 'Prüfung läuft…' : 'Health neu prüfen'}
-          </button>
+          {!loading && instance && <CheckInstance instance={instance} onChecked={setInstance} />}
         </div>
       }
     >
@@ -326,12 +295,7 @@ const InstanceHealthPage = () => {
                   Letzte Prüfung: {formatTimestamp(health?.checkedAt)}
                 </p>
               </div>
-              <span className={statusBadgeClasses(health?.permissions.status)}>
-                {health?.permissions.status === 'ok' && 'SharePoint bereit'}
-                {health?.permissions.status === 'insufficient' && 'Berechtigungen fehlen'}
-                {health?.permissions.status === 'error' && 'SharePoint-Fehler'}
-                {(!health || health.permissions.status === 'unknown') && 'Status unbekannt'}
-              </span>
+              <InstanceBadge health={health} />
             </header>
 
             {health?.permissions.message && (
@@ -419,11 +383,15 @@ const InstanceHealthPage = () => {
             )}
 
             <div className="mt-4 flex flex-wrap items-end gap-3">
-              <div className="flex-1 min-w-[240px]">
-                <label className="text-xs font-semibold normal-case tracking-normal text-slate-400">
+              <div className="flex-1 min-w-[min(100%,240px)]">
+                <label
+                  htmlFor="access-Benutzer"
+                  className="text-xs font-semibold normal-case tracking-normal text-slate-400"
+                >
                   Benutzer hinzufügen
                 </label>
                 <input
+                  id="access-Benutzer"
                   type="text"
                   value={accessNewUser}
                   onChange={(e) => setAccessNewUser(e.target.value)}
@@ -465,11 +433,15 @@ const InstanceHealthPage = () => {
             </div>
 
             <div className="mt-4 flex flex-wrap items-end gap-3">
-              <div className="flex-1 min-w-[240px]">
-                <label className="text-xs font-semibold normal-case tracking-normal text-slate-400">
+              <div className="flex-1 min-w-[min(100%,240px)]">
+                <label
+                  htmlFor="access-Gruppe"
+                  className="text-xs font-semibold normal-case tracking-normal text-slate-400"
+                >
                   Gruppe hinzufügen
                 </label>
                 <input
+                  id="access-Gruppe"
                   type="text"
                   value={accessNewGroup}
                   onChange={(e) => setAccessNewGroup(e.target.value)}
@@ -656,7 +628,7 @@ const InstanceHealthPage = () => {
             </article>
           </section>
 
-          {lists && Object.keys(lists.fieldsCreated).length > 0 && (
+          {lists?.fieldsCreated && Object.keys(lists.fieldsCreated).length > 0 && (
             <section className="rounded-3xl border border-slate-800 bg-slate-950/60 p-6 ">
               <h3 className="text-sm font-semibold text-white">Neu angelegte Felder</h3>
               <p className="mt-1 text-xs text-slate-400">

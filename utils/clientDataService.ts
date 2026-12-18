@@ -22,8 +22,14 @@ import {
 } from '@/utils/sharePointPeoplePicker';
 import { buildGlobalSharePointPeoplePickerProxyUrl } from '@/utils/sharePointPeoplePickerSource';
 import { extractSharePointDigest } from '@/utils/sharePointOData';
-import { explicitAccount, normalizePersonName, uniquePhotoAccount } from '@/utils/projectPhotos';
-import { sharePointPicturePath } from '@/utils/sharePointPhotos';
+import {
+  directoryAccount,
+  explicitAccount,
+  normalizePersonName,
+  uniquePhotoAccount,
+} from '@/utils/projectPhotos';
+import { directoryPhotoUrl, sharePointPicturePath } from '@/utils/sharePointPhotos';
+import { assertCategoryUnused } from '@/utils/categoryUsage';
 
 type NodeRequireFn = typeof require;
 type AsyncLocalStorageCtor = new <T>() => AsyncLocalStorage<T>;
@@ -349,12 +355,12 @@ class ClientDataService {
       return directValue.trim();
     }
 
-    const values =
-      (raw as { UserProfileProperties?: { value?: unknown[] } } | null | undefined)
-        ?.UserProfileProperties?.value ||
-      (raw as { d?: { UserProfileProperties?: { results?: unknown[] } } } | null | undefined)?.d
-        ?.UserProfileProperties?.results ||
-      [];
+    type Profile = {
+      UserProfileProperties?: unknown[] | { value?: unknown[]; results?: unknown[] };
+    };
+    const profile = raw as (Profile & { d?: Profile }) | null;
+    const props = profile?.UserProfileProperties ?? profile?.d?.UserProfileProperties;
+    const values = Array.isArray(props) ? props : (props?.value ?? props?.results);
 
     if (!Array.isArray(values)) return null;
 
@@ -563,12 +569,14 @@ class ClientDataService {
           names.add(name);
           types[name] = String(field?.TypeAsString || '');
         }
-        this.listFieldsCache[cacheKey] = names;
-        this.listFieldTypeCache[cacheKey] = types;
+        // A transient error or empty payload must not disable optional account
+        // fields for every later request handled by this process.
+        if (names.size) {
+          this.listFieldsCache[cacheKey] = names;
+          this.listFieldTypeCache[cacheKey] = types;
+        }
       } catch (error) {
         console.warn('[clientDataService] Could not fetch field schema for list', listName, error);
-        this.listFieldsCache[cacheKey] = new Set();
-        this.listFieldTypeCache[cacheKey] = {};
       }
     })();
     this.listFieldSchemaInFlight[cacheKey] = request;
@@ -676,14 +684,24 @@ class ClientDataService {
     }
   }
 
-  private async fetchFromSharePoint(listName: string, select: string = '*'): Promise<any[]> {
+  private async fetchFromSharePoint(
+    listName: string,
+    select: string = '*',
+    { requireComplete = false, filter = '' } = {}
+  ): Promise<any[]> {
     const resolvedName = await this.resolveListTitle(listName, SP_LIST_VARIANTS[listName] || []);
     const webUrl = this.getWebUrl(); // '/api/sharepoint'
-    const endpoint = `${webUrl}/_api/web/lists/getByTitle('${resolvedName}')/items?$select=${select}&$top=5000`;
+    const endpoint =
+      `${webUrl}/_api/web/lists/getByTitle('${escapeODataStringLiteral(resolvedName)}')/items?$select=${select}&$top=5000` +
+      (filter ? '&$filter=' + encodeURIComponent(filter) : '');
     const MAX_PAGES = 100;
 
     const toProxyPageUrl = (nextLink: unknown): string | null => {
-      if (typeof nextLink !== 'string' || !nextLink.trim()) return null;
+      if (nextLink == null) return null;
+      if (typeof nextLink !== 'string' || !nextLink.trim()) {
+        if (requireComplete) throw new Error('Invalid SharePoint continuation');
+        return null;
+      }
       const decoded = nextLink.replace(/&amp;/g, '&');
       const apiIndex = decoded.toLowerCase().indexOf('/_api/');
       if (apiIndex >= 0) {
@@ -695,10 +713,14 @@ class ClientDataService {
       if (decoded.startsWith('/_api/')) {
         return `${webUrl}${decoded}`;
       }
+      if (requireComplete) throw new Error('Unrecognised SharePoint continuation');
       return null;
     };
 
     const parseJsonPage = (data: any): { items: any[]; nextUrl: string | null } => {
+      if (requireComplete && ![data?.value, data?.d?.results, data?.d].some(Array.isArray)) {
+        throw new Error('No SharePoint collection returned');
+      }
       const items = Array.isArray(data?.value)
         ? data.value
         : Array.isArray(data?.d?.results)
@@ -740,6 +762,9 @@ class ClientDataService {
       try {
         const parser = new DOMParser();
         const doc = parser.parseFromString(xml, 'application/xml');
+        if (requireComplete && doc.documentElement?.localName !== 'feed') {
+          throw new Error('No SharePoint feed returned');
+        }
         const entries = Array.from(doc.getElementsByTagName('entry'));
         const items = entries.map((entry) => {
           const props = entry.getElementsByTagNameNS(
@@ -767,6 +792,7 @@ class ClientDataService {
         };
       } catch (e) {
         console.error('[clientDataService] Atom parse failed', e);
+        if (requireComplete) throw e;
         return { items: [], nextUrl: null };
       }
     };
@@ -906,7 +932,10 @@ class ClientDataService {
   }
 
   // PROJECT OPERATIONS
-  async getAllProjects({ includePhotoIdentifiers = false } = {}): Promise<Project[]> {
+  async getAllProjects({
+    includePhotoIdentifiers = false,
+    preserveProjectDates = false,
+  } = {}): Promise<Project[]> {
     const candidateFields = [
       'Title',
       'ProjectType',
@@ -916,6 +945,7 @@ class ClientDataService {
       'Description',
       'Status',
       'Projektleitung',
+      ...(includePhotoIdentifiers ? ['ProjektleitungIdentifier'] : []),
       'Bisher',
       'Zukunft',
       'Fortschritt',
@@ -945,7 +975,13 @@ class ClientDataService {
       this.getListFieldNames(resolvedProjects),
       this.getListFieldTypes(resolvedProjects),
     ]);
-    const selectableCandidateFields = getSelectableProjectFields(candidateFields, listFieldNames);
+    const selectableCandidateFields = getSelectableProjectFields(
+      candidateFields,
+      listFieldNames
+    ).filter(
+      (field) =>
+        field !== 'ProjektleitungIdentifier' || listFieldTypes.ProjektleitungIdentifier === 'Text'
+    );
     const categoryFieldCandidates = ['Category', 'Bereich', 'Bereiche'];
     const categoryFieldName = categoryFieldCandidates.find((f) => listFieldNames.has(f)) || null;
     const categoryIsLookup = categoryFieldName
@@ -1317,6 +1353,9 @@ class ClientDataService {
         badges,
         mirrorTargetInstanceSlugs,
         projektleitung: item.Projektleitung || '',
+        ...(includePhotoIdentifiers && directoryAccount(item.ProjektleitungIdentifier)
+          ? { projektleitungIdentifier: directoryAccount(item.ProjektleitungIdentifier) }
+          : {}),
         bisher: item.Bisher || '',
         zukunft: item.Zukunft || '',
         fortschritt: Number(item.Fortschritt || 0),
@@ -1332,6 +1371,12 @@ class ClientDataService {
         links: [],
         teamMembers: [],
       };
+      if (preserveProjectDates) {
+        // Do not invent a deadline for a quarter-only project on the admin dashboard.
+        project.startQuarter = String(item.StartQuarter || '');
+        project.endQuarter = String(item.EndQuarter || '');
+        return project;
+      }
       const derive = (q: string, end = false): string => {
         const year = new Date().getFullYear();
         switch (q) {
@@ -1460,6 +1505,8 @@ class ClientDataService {
         'ProjectFields',
       ];
       if (listFields?.has('ProjectType')) baseSelectFields.push('ProjectType');
+      if (listFields?.has('ProjektleitungIdentifier'))
+        baseSelectFields.push('ProjektleitungIdentifier');
       if (listFields?.has('Badges')) baseSelectFields.push('Badges');
       if (listFields?.has('ProjectBadges')) baseSelectFields.push('ProjectBadges');
       if (listFields?.has('MirrorTargetInstanceSlugs'))
@@ -1538,9 +1585,19 @@ class ClientDataService {
         !built.endQuarter;
       if (needsMerge) {
         try {
-          const all = await this.getAllProjects();
+          const all = await this.getAllProjects({
+            includePhotoIdentifiers: true,
+            preserveProjectDates: true,
+          });
           const fromList = all.find((p) => p.id === id);
           if (fromList) {
+            if (
+              !built.projektleitungIdentifier &&
+              fromList.projektleitungIdentifier &&
+              built.projektleitung === fromList.projektleitung
+            ) {
+              built.projektleitungIdentifier = fromList.projektleitungIdentifier;
+            }
             built.title = built.title || fromList.title;
             built.category = built.category || fromList.category;
             built.startQuarter = built.startQuarter || fromList.startQuarter;
@@ -1602,6 +1659,9 @@ class ClientDataService {
       badges,
       mirrorTargetInstanceSlugs,
       projektleitung: item.Projektleitung || '',
+      ...(directoryAccount(item.ProjektleitungIdentifier)
+        ? { projektleitungIdentifier: directoryAccount(item.ProjektleitungIdentifier) }
+        : {}),
       projektleitungImageUrl: null,
       teamMembers: teamMembers,
       bisher: item.Bisher || '',
@@ -1724,16 +1784,16 @@ class ClientDataService {
         EndQuarter: projectData.endQuarter || existingProject.endQuarter || '',
         Description: projectData.description || existingProject.description || '',
         Status: projectData.status || existingProject.status || 'planned',
-        Projektleitung: projectData.projektleitung || existingProject.projektleitung || '',
-        Bisher: projectData.bisher || existingProject.bisher || '',
-        Zukunft: projectData.zukunft || existingProject.zukunft || '',
+        Projektleitung: projectData.projektleitung ?? existingProject.projektleitung ?? '',
+        Bisher: projectData.bisher ?? existingProject.bisher ?? '',
+        Zukunft: projectData.zukunft ?? existingProject.zukunft ?? '',
         Fortschritt:
           typeof projectData.fortschritt === 'number'
             ? projectData.fortschritt
             : existingProject.fortschritt || 0,
         GeplantUmsetzung:
-          projectData.geplante_umsetzung || existingProject.geplante_umsetzung || '',
-        Budget: projectData.budget || existingProject.budget || '',
+          projectData.geplante_umsetzung ?? existingProject.geplante_umsetzung ?? '',
+        Budget: projectData.budget ?? existingProject.budget ?? '',
         StartDate: projectData.startDate || existingProject.startDate || '',
         EndDate: projectData.endDate || existingProject.endDate || '',
         ProjectFields: projectFieldsValue,
@@ -1743,6 +1803,16 @@ class ClientDataService {
       try {
         const fields = await this.getListFieldNames(resolvedProjects);
         const fieldTypes = await this.getListFieldTypes(resolvedProjects);
+        if (fieldTypes.ProjektleitungIdentifier === 'Text') {
+          if (
+            projectData.projektleitungIdentifier !== undefined ||
+            (projectData.projektleitung !== undefined &&
+              projectData.projektleitung !== existingProject.projektleitung)
+          ) {
+            body.ProjektleitungIdentifier =
+              directoryAccount(projectData.projektleitungIdentifier) || '';
+          }
+        }
         if (fields.has('ProjectFields')) {
           body['ProjectFields'] = this.formatStringListForSharePoint(
             projectFieldsSource,
@@ -2344,26 +2414,13 @@ class ClientDataService {
       );
       const withLogin =
         includePhotoIdentifiers && (await this.getListFieldTypes(list)).UserIdentifier === 'Text';
-      const params = new URLSearchParams({
-        $select: 'Id,Title,Role,ProjectId' + (withLogin ? ',UserIdentifier' : ''),
+      const select = 'Id,Title,Role,ProjectId' + (withLogin ? ',UserIdentifier' : '');
+      const items = await this.fetchFromSharePoint(list, select, {
+        filter:
+          projectId === undefined
+            ? ''
+            : "ProjectId eq '" + escapeODataStringLiteral(projectId) + "'",
       });
-      if (projectId !== undefined)
-        params.set('$filter', "ProjectId eq '" + escapeODataStringLiteral(projectId) + "'");
-      else params.set('$top', '5000');
-
-      const endpoint =
-        this.getWebUrl() +
-        "/_api/web/lists/getByTitle('" +
-        escapeODataStringLiteral(list) +
-        "')/items?" +
-        params;
-      const response = await this.spFetch(endpoint, {
-        headers: { Accept: 'application/json;odata=nometadata' },
-        credentials: 'same-origin',
-      });
-      if (!response.ok) return [];
-      const data = await response.json();
-      const items = data.value || data.d?.results || [];
       return items.map((item: any) => ({
         id: item.Id?.toString() || '',
         name: item.Title || '',
@@ -2379,9 +2436,35 @@ class ClientDataService {
   }
 
   async deleteCategory(categoryId: string): Promise<void> {
+    if (!/^[1-9]\d*$/.test(categoryId)) throw new Error('Invalid category ID');
+    const [categories, projects] = await Promise.all([
+      this.resolveListTitle(SP_LISTS.CATEGORIES, ['Roadmap Categories']),
+      this.resolveListTitle(SP_LISTS.PROJECTS, ['Roadmap Projects']),
+    ]);
+    // The roadmap renderer tolerates partial data. Deletes require complete, paginated
+    // reads of the owning lists, without mirrors or cached dashboard data.
+    const [names, types, categoryNames] = await Promise.all([
+      this.getListFieldNames(projects),
+      this.getListFieldTypes(projects),
+      this.getListFieldNames(categories),
+    ]);
+    const fields = Array.from(names)
+      .filter((name) => /^(Category|Bereich|Bereiche|Kategorie|Kategorien)$/i.test(name))
+      .map((name) => (/^lookup/i.test(types[name] || '') ? name + 'Id' : name));
+    if (!fields.length || !categoryNames.size) throw new Error('Cannot verify category usage');
+    const parent = ['ParentCategoryId', 'ParentCategoryID', 'ParentId'].find((name) =>
+      categoryNames.has(name)
+    );
+    const [categoryRows, projectRows] = await Promise.all([
+      this.fetchFromSharePoint(categories, parent ? 'Id,Title,' + parent : 'Id,Title', {
+        requireComplete: true,
+      }),
+      this.fetchFromSharePoint(projects, ['Id', ...fields].join(','), { requireComplete: true }),
+    ]);
+    assertCategoryUnused(categoryId, categoryRows, parent, projectRows, fields);
     try {
       const webUrl = this.getWebUrl();
-      const endpoint = `${webUrl}/_api/web/lists/getByTitle('${SP_LISTS.CATEGORIES}')/items(${categoryId})`;
+      const endpoint = `${webUrl}/_api/web/lists/getByTitle('${categories}')/items(${categoryId})`;
 
       // Get request digest for write operations
       const requestDigest = await this.getRequestDigest();
@@ -2646,6 +2729,10 @@ class ClientDataService {
       try {
         const fields = await this.getListFieldNames(resolvedProjects);
         const fieldTypes = await this.getListFieldTypes(resolvedProjects);
+        if (fieldTypes.ProjektleitungIdentifier === 'Text') {
+          body.ProjektleitungIdentifier =
+            directoryAccount(projectData.projektleitungIdentifier) || '';
+        }
         if (fields.has('ProjectFields')) {
           body['ProjectFields'] = this.formatStringListForSharePoint(
             projectData.ProjectFields,
@@ -2792,21 +2879,37 @@ class ClientDataService {
   // The project lists store free-text names. Only use an exact, unique
   // directory match unless a real account is already supplied.
   async resolvePhotoTarget(
-    person: string
+    person: string,
+    directory = false
   ): Promise<{ accountName: string; path: string | null } | null> {
     const name = normalizePersonName(person);
-    const login = explicitAccount(person) || uniquePhotoAccount(name, await this.searchUsers(name));
+    const login = directory
+      ? person
+      : explicitAccount(person) || uniquePhotoAccount(name, await this.searchUsers(name));
     if (!login) return null;
 
     const isMail = login.includes('@') && !login.includes('|');
-    const siteLogin = isMail ? await this.resolveSiteUserLoginNameByEmail(login) : null;
+    const siteLogin =
+      isMail && !directory ? await this.resolveSiteUserLoginNameByEmail(login) : null;
+    // Older team entries have only an email. A person may be known to the
+    // directory without being a member of this particular SharePoint web.
+    let directoryLogin: string | undefined;
+    if (isMail && !siteLogin && !directory) {
+      const results = await this.searchUsers(login).catch(() => []);
+      const exact = results.filter(
+        (person) => person.email?.trim().toLowerCase() === login.toLowerCase()
+      );
+      const matches = new Set(exact.map((person) => directoryAccount(person.userIdentifier)));
+      if (matches.size === 1) directoryLogin = matches.values().next().value;
+    }
     const accounts = new Set([
       ...(siteLogin ? [siteLogin] : []),
+      ...(directoryLogin ? [directoryLogin] : []),
       ...(!login.includes('|') && login.includes('\\') ? ['i:0#.w|' + login] : []),
       ...(isMail ? ['i:0#.f|membership|' + login] : []),
       login,
     ]);
-    let fallback = siteLogin || login;
+    let fallback = siteLogin || directoryLogin || login;
     for (const account of accounts) {
       const encoded = encodeURIComponent("'" + escapeODataStringLiteral(account) + "'");
       const url =
@@ -2814,11 +2917,14 @@ class ClientDataService {
         '/_api/SP.UserProfiles.PeopleManager/GetPropertiesFor(accountName=@v)?@v=' +
         encoded;
       try {
-        const response = await this.spFetch(url, {
+        const response = await this.spFetch(directory ? directoryPhotoUrl(url) : url, {
           headers: { Accept: 'application/json;odata=verbose' },
           credentials: 'same-origin',
         });
-        if (!response.ok) continue;
+        if (!response.ok) {
+          await response.body?.cancel();
+          continue;
+        }
         const profile = await response.json();
         const accountName = this.extractResolvedUserAccountName(profile) || account;
         const path = sharePointPicturePath(this.extractResolvedUserPictureUrl(profile));
@@ -4002,7 +4108,7 @@ class ClientDataService {
 
   // Add this method to the ClientDataService class
 
-  async searchUsers(query: string): Promise<TeamMember[]> {
+  async searchUsers(query: string): Promise<(TeamMember & { email?: string })[]> {
     try {
       const trimmedQuery = query.trim();
       if (!trimmedQuery || trimmedQuery.length < 2) {

@@ -4,12 +4,9 @@ import { isReadSessionAllowedForInstance } from '@/utils/instanceAccessServer';
 import { getInstanceConfigFromRequest } from '@/utils/instanceConfig';
 import { clientDataService } from '@/utils/clientDataService';
 import type { RoadmapInstanceConfig } from '@/types/roadmapInstance';
-import { getInternalSharePointBaseUrl } from '@/utils/internalApiBaseUrl';
-import {
-  photoHandlerPath,
-  profileImageType,
-  sharePointPicturePath,
-} from '@/utils/sharePointPhotos';
+import { directoryAccount } from '@/utils/projectPhotos';
+import { sharePointPicturePath } from '@/utils/sharePointPhotos';
+import { readProfilePhoto } from '@/utils/readProfilePhoto';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -31,6 +28,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     instance = await getInstanceConfigFromRequest(req);
   } catch {
+    res.setHeader('X-Roadmap-Photo-Status', 'lookup-failed');
     console.error('[user-photo] failed to resolve instance');
     return res.status(500).json({ error: 'Failed to resolve roadmap instance' });
   }
@@ -55,7 +53,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(403).json({ error: 'Forbidden' });
   }
 
-  const person = typeof req.query.person === 'string' ? req.query.person.trim() : '';
+  const self = req.query.self === '1';
+  const person = self
+    ? directoryAccount(session.entra?.upn, session.entra?.mail, session.username) || ''
+    : typeof req.query.person === 'string'
+      ? req.query.person.trim()
+      : '';
+  if (self && !person) {
+    res.setHeader('X-Roadmap-Photo-Status', 'no-unique-account');
+    return res.status(404).end();
+  }
   const account = typeof req.query.accountname === 'string' ? req.query.accountname.trim() : '';
   const rawPath = typeof req.query.path === 'string' ? req.query.path : '';
   const path = sharePointPicturePath(rawPath);
@@ -68,42 +75,25 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const slug = instance.slug;
+  const directoryConfigured = Boolean(
+    process.env.SP_PEOPLE_PICKER_SITE_URL?.trim() ||
+    process.env.SP_PEOPLE_PICKER_INSTANCE_SLUG?.trim()
+  );
   try {
-    const image = await clientDataService.withRequestHeaders(requestHeaders, () =>
-      clientDataService.withInstance(slug, async () => {
-        const target = person
-          ? await clientDataService.resolvePhotoTarget(person)
-          : { path, accountName: account };
-        if (!target) return null;
-        const candidates = new Set([
-          target.path,
-          target.accountName ? photoHandlerPath(target.accountName, size) : null,
-        ]);
-
-        for (const candidate of candidates) {
-          if (!candidate) continue;
-          const response = await clientDataService
-            .sharePointFetch(getInternalSharePointBaseUrl() + candidate, {
-              headers: { Accept: 'image/*' },
-              redirect: 'error',
-            })
-            .catch(() => null);
-          if (!response?.ok) {
-            await response?.body?.cancel();
-            continue;
-          }
-          const body = await response.arrayBuffer();
-          const type = profileImageType(new Uint8Array(body));
-          if (type) return { bytes: Buffer.from(body), type };
-        }
-        return null;
-      })
+    const { image, reason } = await clientDataService.withRequestHeaders(requestHeaders, () =>
+      clientDataService.withInstance(slug, () =>
+        readProfilePhoto(person, { path, accountName: account }, size, directoryConfigured)
+      )
     );
-    if (!image) return res.status(404).end();
+    if (!image) {
+      res.setHeader('X-Roadmap-Photo-Status', reason);
+      return res.status(reason === 'unavailable' ? 502 : 404).end();
+    }
     res.setHeader('Content-Type', image.type);
     res.setHeader('Cache-Control', 'private, max-age=300');
     return res.status(200).send(image.bytes);
   } catch {
+    res.setHeader('X-Roadmap-Photo-Status', 'lookup-failed');
     console.error('[user-photo] failed to resolve SharePoint photo');
     return res.status(502).end();
   }

@@ -44,15 +44,15 @@ export default function EinstellungenUndDesign() {
             <Explanations
               items={[
                 [
-                  'siteTitle',
+                  'Titel der Roadmap',
                   'Der Titel steht über der geöffneten Roadmap. In der Projektübersicht wählst du die Instanz über ihren Anzeigenamen.',
                 ],
                 [
-                  'gradientFrom',
+                  'Zeitmarkierung',
                   'Diese Farbe markiert den aktuellen Zeitraum auf dem Zeitstrahl und den ausgewählten Monat im Diagramm. Verwende einen Hex-Wert mit sechs Ziffern oder Buchstaben, etwa #eab308.',
                 ],
                 [
-                  'gradientTo',
+                  'Bisherige Verlaufsfarbe',
                   'Dieser Wert stammt aus dem früheren Titelverlauf. Die neue Projektübersicht verwendet ihn nicht für den Titel oder die Zeitmarkierung.',
                 ],
               ]}
@@ -67,15 +67,15 @@ export default function EinstellungenUndDesign() {
               items={[
                 [
                   'Instanz prüfen',
-                  'Öffne den Adminbereich der richtigen Roadmap und wähle «Einstellungen». Dort stehen die Schlüssel mit ihren gespeicherten Werten.',
+                  'Öffne den Adminbereich der richtigen Roadmap und wähle «Einstellungen». Dort findest du die gespeicherten Werte.',
                 ],
                 [
                   'Bisherigen Wert sichern',
-                  'Notiere Schlüssel und Wert, bevor du eine Änderung vornimmst. So kannst du den bisherigen Stand wieder eintragen.',
+                  'Notiere die bisherige Einstellung, bevor du eine Änderung vornimmst. So kannst du den bisherigen Stand wieder eintragen.',
                 ],
                 [
                   'Bearbeiten und speichern',
-                  'Wähle «Bearbeiten», ändere einen Wert und speichere ihn. Die Ansicht zeigt keine Vorschau und prüft nicht alle Eingaben.',
+                  'Wähle «Bearbeiten», ändere einen Wert und speichere ihn. Bei Farbangaben kannst du die Farbauswahl oder einen sechsstelligen Hex-Wert verwenden.',
                 ],
                 [
                   'Darstellung prüfen',
@@ -83,6 +83,17 @@ export default function EinstellungenUndDesign() {
                 ],
               ]}
             />
+          ),
+        },
+        {
+          id: 'reihenfolge-heading',
+          title: 'Projekte und Kategorien sortieren',
+          body: (
+            <p>
+              Wähle «Zur Roadmap» und setze alle Filter zurück. Verschiebe die Einträge über die
+              Griffe in die gewünschte Reihenfolge. Die Sortierung der Projektliste im Adminbereich
+              gilt nur für deine Ansicht.
+            </p>
           ),
         },
         {

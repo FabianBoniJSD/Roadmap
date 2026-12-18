@@ -29,7 +29,11 @@ export default function RoadmapDialog({ title, children, footer, onClose }: Prop
       ref={ref}
       aria-labelledby={titleId}
       className={styles.dialog}
-      onCancel={onClose}
+      onCancel={(event) => {
+        // Let the parent keep the dialog open while saving or confirming unsaved changes.
+        event.preventDefault();
+        onClose();
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

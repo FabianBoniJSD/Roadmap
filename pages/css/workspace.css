@@ -186,8 +186,7 @@ select {
 }
 .ds-admin-dashboard,
 .ds-admin-tab-section,
-.ds-admin-tab-panel,
-.ds-admin-user-picker {
+.ds-admin-tab-panel {
   grid-template-columns: minmax(0, 1fr);
 }
 .ds-admin-access-panel {
@@ -196,25 +195,82 @@ select {
 .ds-admin-access-header {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
 }
-.ds-admin-user-picker input,
-.ds-admin-user-picker [class~='absolute'] {
+.ds-admin-user-picker {
+  position: relative;
   min-width: 0;
+}
+.ds-admin-user-picker input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 14px;
   background: var(--ds-bg-soft);
-  border-color: var(--ds-border-default);
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--ds-radius-sm);
   color: var(--ds-text-strong);
+  font-size: 14px;
 }
 .ds-admin-user-picker input::placeholder {
   color: var(--ds-text-muted);
 }
-.ds-admin-user-picker button {
+.ds-picker-results {
+  position: absolute;
+  z-index: 20;
+  width: 100%;
+  max-height: min(260px, 42dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: 6px;
+  padding: 5px;
+  background: var(--ds-bg-elevated-strong);
+  color: var(--ds-text-strong);
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--ds-radius-md);
+  box-shadow: var(--ds-shadow-dialog);
+  font-size: 14px;
+}
+.ds-picker-results > div {
+  padding: 10px;
+}
+.ds-picker-error {
+  color: var(--ds-danger);
+}
+.ds-picker-results button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 10px;
+  border-radius: var(--ds-radius-sm);
+  text-align: left;
   overflow-wrap: anywhere;
 }
-.ds-admin-user-picker button:hover {
+.ds-picker-results button:hover,
+.ds-picker-results button:focus-visible {
   background: var(--ds-bg-muted);
+  outline-offset: -2px;
 }
-.ds-admin-user-picker button > span {
-  color: var(--ds-text-default);
-  border-color: var(--ds-border-default);
+.ds-picker-results button > div {
+  min-width: 0;
+  flex: 1 1 155px;
+}
+.ds-picker-results strong,
+.ds-picker-results small {
+  display: block;
+}
+.ds-picker-results small,
+.ds-picker-results button > span {
+  font-size: 12px;
+  color: var(--ds-text-muted);
+}
+.ds-picker-results button > span {
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  .ds-admin-user-picker input {
+    font-size: 16px;
+  }
 }
 .ds-admin-user {
   font-size: 13px !important;

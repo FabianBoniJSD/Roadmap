@@ -304,6 +304,7 @@ jobs:
             'RateLimitBucket',
             'AuthSession',
             'AuditEvent',
+            'ReleaseNote',
           ];
 
           async function main() {
@@ -378,6 +379,7 @@ jobs:
             'RateLimitBucket',
             'AuthSession',
             'AuditEvent',
+            'ReleaseNote',
           ];
 
           async function main() {

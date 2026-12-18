@@ -1,7 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { withActivityAudit } from '@/utils/auditLog';
 import { clientDataService } from '@/utils/clientDataService';
-import { normalizeTeamMembers } from '@/utils/projectPhotos';
+import { normalizeTeamMembers, withProjectPhotos } from '@/utils/projectPhotos';
 import { requireUserSession } from '@/utils/apiAuth';
 import {
   isAdminSessionAllowedForInstance,
@@ -305,10 +305,16 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       res.setHeader('x-projects-instance', instance.slug);
       res.setHeader('x-projects-sharepoint-site', resolveSharePointSiteUrl(instance));
 
+      const dashboard = req.query.view === 'admin';
       let projects = isSampleDataInstance(instance)
         ? getSampleProjects()
         : await clientDataService.withRequestHeaders(forwardedHeaders, () =>
-            clientDataService.withInstance(instance.slug, () => clientDataService.getAllProjects())
+            clientDataService.withInstance(instance.slug, () =>
+              clientDataService.getAllProjects({
+                includePhotoIdentifiers: dashboard,
+                preserveProjectDates: dashboard,
+              })
+            )
           );
 
       const { mirroredProjects } = await getMirroredProjectsForInstance({
@@ -427,6 +433,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       if (Array.isArray(projects)) {
         const emptyFinal = projects.filter((p) => !p.category).length;
         res.setHeader('x-projects-empty-final', String(emptyFinal));
+      }
+      if (dashboard && !isSampleDataInstance(instance)) {
+        projects = projects.map((project) => withProjectPhotos(project, instance.slug));
       }
       res.status(200).json(projects);
     } catch (error: unknown) {

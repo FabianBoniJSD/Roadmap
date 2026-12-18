@@ -137,7 +137,13 @@ const inferEventFromRequest = (
       ? possibleId
       : null;
   let action = `${entityType}.${verb}`;
-  if (segments.includes('reorder')) {
+  if (resourceSegment === 'admin' && possibleId === 'release-notes') {
+    return {
+      action: `release_note.${method === 'PATCH' ? 'withdrawn' : verb}`,
+      entityType: 'release_note',
+      visibility: 'admin',
+    };
+  } else if (segments.includes('reorder')) {
     entityType = `${entityType}_order`;
     action = `${entityType}.reordered`;
   } else if (resourceSegment === 'feedback' && segments.includes('vote')) {

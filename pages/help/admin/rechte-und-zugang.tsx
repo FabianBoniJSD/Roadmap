@@ -54,13 +54,13 @@ export default function RechteUndZugang() {
                 [
                   'Zielinstanz kontrollieren',
                   <>
-                    Öffne den <HelpLink href="/admin">Adminbereich</HelpLink> und prüfe die Angabe
-                    «Aktive Instanz».
+                    Öffne den <HelpLink href="/admin">Adminbereich</HelpLink> und prüfe den
+                    Instanznamen über der Überschrift «Administration».
                   </>,
                 ],
                 [
                   'Person auswählen',
-                  'Suche unter «Instanz-Admins» nach der Person. Prüfe den SharePoint-Benutzereintrag vor der Auswahl. Die Auswahl fügt die Person direkt hinzu.',
+                  'Öffne «Rechte» und suche unter «Instanz-Admins» nach der Person. Wähle den passenden SharePoint-Eintrag, prüfe Konto und Instanz im Dialog und bestätige mit «Adminrecht vergeben».',
                 ],
                 [
                   'Zugriff gemeinsam prüfen',
@@ -77,7 +77,7 @@ export default function RechteUndZugang() {
             <p>
               Prüfe bei einem Rollenwechsel oder Aufgabenende die benötigten Freigaben. Wähle in der
               Admin-Liste «Entfernen» und bestätige die Rückfrage, wenn eine Person die Rechte nicht
-              mehr benötigt.
+              mehr benötigt. Rechte aus Gruppen bleiben bestehen.
             </p>
           ),
         },

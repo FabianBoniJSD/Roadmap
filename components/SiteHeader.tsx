@@ -12,6 +12,7 @@ import { INSTANCE_QUERY_PARAM, INSTANCE_COOKIE_NAME } from '@/utils/instanceConf
 import {
   FiArrowUpRight,
   FiBookOpen,
+  FiGift,
   FiGrid,
   FiHelpCircle,
   FiHome,
@@ -27,8 +28,12 @@ import type { IconType } from 'react-icons';
 import ActivityIndicator from './ActivityIndicator';
 import OrbitLauncher from './OrbitLauncher';
 import RoadmapMark from './RoadmapMark';
+import { useNewRelease } from './useNewRelease';
+import { Portrait } from './ProjectPeople';
+import { prefixBasePath } from '@/utils/nextBasePath';
 
-type RouteKey = 'home' | 'instances' | 'roadmap' | 'help' | 'docs' | 'admin' | 'feedback';
+type RouteKey =
+  'home' | 'instances' | 'roadmap' | 'help' | 'docs' | 'admin' | 'feedback' | 'releases';
 
 type SiteHeaderProps = {
   activeRoute?: RouteKey;
@@ -59,6 +64,7 @@ const deriveRouteKey = (pathname: string): RouteKey => {
   if (pathname.startsWith('/help') || pathname.startsWith('/support')) return 'help';
   if (pathname.startsWith('/docs')) return 'docs';
   if (pathname.startsWith('/feedback')) return 'feedback';
+  if (pathname.startsWith('/release-notes')) return 'releases';
   if (pathname.startsWith('/admin')) return 'admin';
   return 'home';
 };
@@ -84,7 +90,8 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
   const [mobileOpen, setMobileOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
-  const showFeedbackLink = authenticated ?? Boolean(account);
+  const signedIn = authenticated ?? Boolean(account);
+  const newRelease = useNewRelease(signedIn && currentRoute !== 'releases');
 
   useEffect(() => setMobileOpen(false), [router.asPath]);
   useEffect(() => {
@@ -199,6 +206,9 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
     >
       <Icon aria-hidden="true" />
       {label}
+      {key === 'releases' && newRelease && (
+        <span className="site-release-dot" role="img" aria-label="Neue Updates verfügbar" />
+      )}
     </Link>
   );
 
@@ -223,6 +233,7 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
         onClick={() => setMobileOpen((open) => !open)}
       >
         {mobileOpen ? <FiX /> : <FiMenu />}
+        {newRelease && !mobileOpen && <span className="site-release-dot" aria-hidden="true" />}
       </button>
 
       <div id="site-menu" className="site-menu">
@@ -230,12 +241,19 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
           {NAV_ITEMS.filter(
             (item) => item.key !== 'roadmap' || currentRoute === 'roadmap' || Boolean(instanceSlug)
           )
-            .filter((item) => item.key !== 'feedback' || showFeedbackLink)
+            .filter((item) => item.key !== 'feedback' || signedIn)
             .map(navLink)}
           {hasAdminHref &&
             showAdminLink &&
             navLink({ key: 'admin', href: '/admin', label: 'Adminbereich', icon: FiSettings })}
           <div className="site-nav-separator" />
+          {signedIn &&
+            navLink({
+              key: 'releases',
+              href: '/release-notes',
+              label: 'Was ist neu?',
+              icon: FiGift,
+            })}
           {navLink({ key: 'help', href: '/help', label: 'Hilfe', icon: FiHelpCircle })}
           {navLink({ key: 'docs', href: '/docs', label: 'Dokumentation', icon: FiBookOpen })}
           <OrbitLauncher inline />
@@ -245,12 +263,33 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
           className="site-account"
           title={account || 'Bei der Instanzübersicht anmelden'}
         >
-          {account ? <FiUser aria-hidden="true" /> : <FiLogIn aria-hidden="true" />}
+          {account && signedIn && instanceSlug ? (
+            <span aria-hidden="true" className="site-portrait">
+              <Portrait
+                key={account}
+                person={{
+                  name: account,
+                  imageUrl:
+                    prefixBasePath('/api/user-photo') +
+                    '?' +
+                    new URLSearchParams({
+                      self: '1',
+                      size: 'S',
+                      [INSTANCE_QUERY_PARAM]: instanceSlug,
+                    }),
+                }}
+              />
+            </span>
+          ) : account ? (
+            <FiUser aria-hidden="true" />
+          ) : (
+            <FiLogIn aria-hidden="true" />
+          )}
           <span>{account || 'Anmelden'}</span>
           <FiArrowUpRight aria-hidden="true" />
         </Link>
       </div>
-      {showFeedbackLink && instanceSlug && (
+      {signedIn && instanceSlug && (
         <ActivityIndicator
           key={instanceSlug}
           instanceSlug={instanceSlug}

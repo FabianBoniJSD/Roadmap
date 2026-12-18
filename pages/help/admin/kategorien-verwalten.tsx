@@ -30,7 +30,7 @@ export default function KategorienVerwalten() {
                 ],
                 [
                   'Name, Farbe und Symbol wählen',
-                  'Öffne «Kategorien» und dann «Neue Kategorie». Gib einen kurzen, verständlichen Namen ein. Wähle eine Farbe und ein passendes Icon.',
+                  'Öffne «Kategorien» und dann «Neue Kategorie». Gib einen kurzen, verständlichen Namen ein. Wähle eine Farbe und ein passendes Symbol. Die Vorschau zeigt, wie beides mit dem Namen zusammenpasst.',
                 ],
                 [
                   'Speichern und vergleichen',
@@ -78,7 +78,7 @@ export default function KategorienVerwalten() {
                 ],
                 [
                   'Löschen',
-                  'Kontrolliere alle Zuordnungen, bevor du «Löschen» und danach «Bestätigen» wählst. Gelöschte Kategorien lassen sich in der Oberfläche nicht wiederherstellen.',
+                  'Über die Projektzahl siehst du alle zugeordneten Projekte. Solange Projekte oder Unterkategorien den Bereich verwenden, ist das Löschen gesperrt. Prüfe den Namen, bevor du eine freie Kategorie endgültig löschst.',
                 ],
               ]}
             />

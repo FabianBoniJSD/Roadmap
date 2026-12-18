@@ -1,11 +1,15 @@
+import { directoryAccount } from './projectPhotos';
+
 export const PROJECT_SAVE_NOTICE_PARAM = 'projectSave';
 export const PROJECT_SAVE_PUBLISHED_PARAM = 'projectPublished';
+export const PROJECT_SAVE_ACCOUNTS_PARAM = 'projectAccounts';
 
 export type ProjectSaveAction = 'created' | 'updated';
 
 export interface ProjectSaveNotice {
   action: ProjectSaveAction;
   publishedCount: number;
+  accountsUnconfirmed?: boolean;
 }
 
 type QueryValue = string | string[] | undefined;
@@ -32,12 +36,43 @@ export const countUniqueMirrorTargets = (
   return uniqueTargets.size;
 };
 
+type ProjectAccounts = {
+  projektleitungIdentifier?: string;
+  teamMembers?: { userIdentifier?: string }[];
+};
+
+// Older lists can accept the project without supporting its account fields.
+// Compare the server's hydrated project, without putting logins in the navigation URL.
+export function hasUnconfirmedAccounts(
+  submitted: ProjectAccounts,
+  stored?: ProjectAccounts | null
+) {
+  const key = (identifier: unknown) => directoryAccount(identifier)?.toLowerCase();
+  if (
+    submitted.projektleitungIdentifier !== undefined &&
+    key(submitted.projektleitungIdentifier) !== key(stored?.projektleitungIdentifier)
+  )
+    return true;
+  const actual = new Set(
+    Array.isArray(stored?.teamMembers)
+      ? stored.teamMembers.map((member) => key(member?.userIdentifier))
+      : []
+  );
+  return Boolean(
+    submitted.teamMembers?.some((member) => {
+      const expected = key(member.userIdentifier);
+      return expected && !actual.has(expected);
+    })
+  );
+}
+
 export const buildProjectSaveNoticeQuery = (
   query: Record<string, QueryValue>,
   notice: ProjectSaveNotice
 ): Record<string, QueryValue> => ({
   ...query,
   [PROJECT_SAVE_NOTICE_PARAM]: notice.action,
+  ...(notice.accountsUnconfirmed ? { [PROJECT_SAVE_ACCOUNTS_PARAM]: 'unconfirmed' } : {}),
   [PROJECT_SAVE_PUBLISHED_PARAM]: String(Math.max(0, Math.floor(notice.publishedCount))),
 });
 
@@ -53,7 +88,8 @@ export const parseProjectSaveNotice = (
   const publishedCount = Number(published);
   if (!Number.isSafeInteger(publishedCount)) return null;
 
-  return { action, publishedCount };
+  const unconfirmed = firstQueryValue(query[PROJECT_SAVE_ACCOUNTS_PARAM]) === 'unconfirmed';
+  return { action, publishedCount, ...(unconfirmed ? { accountsUnconfirmed: true } : {}) };
 };
 
 export const getProjectSaveNoticeMessage = ({

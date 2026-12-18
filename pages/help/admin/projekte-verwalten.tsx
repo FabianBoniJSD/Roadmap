@@ -34,11 +34,11 @@ export default function ProjekteVerwalten() {
                 ],
                 [
                   'Basisangaben eintragen',
-                  'Erfasse Titel, Beschreibung, Status, Kategorie, Start- und Enddatum. Das Ende darf auf den Starttag oder einen späteren Tag fallen.',
+                  'Erfasse Titel, Beschreibung, Status, Kategorie, Start- und Enddatum. Gib den Fortschritt in Prozent ein. Das Ende darf auf den Starttag oder einen späteren Tag fallen.',
                 ],
                 [
                   'Speichern und kontrollieren',
-                  'Öffne dieselbe Instanz in der Roadmap. Stimmen Kategorie, Laufzeit, Status und Projektdetails?',
+                  'Die Leiste unten zeigt offene Angaben. Klicke darauf, um zur ersten fehlenden Eingabe zu springen. Prüfe nach dem Speichern die Projektdetails in der Roadmap.',
                 ],
               ]}
             />
@@ -63,11 +63,39 @@ export default function ProjekteVerwalten() {
           ),
         },
         {
+          id: 'profilbilder-heading',
+          title: 'Personen und Profilbilder',
+          body: (
+            <>
+              <p>
+                Öffne «Planung und Projektleitung» und suche die Person unter «SharePoint-Konto».
+                Wähle den Eintrag mit der passenden Anmeldung. Änderst du den Namen danach von Hand,
+                wird die Verknüpfung gelöst.
+              </p>
+              <p>
+                Weitere Personen fügst du unter «Team-Mitglieder» hinzu. Wähle für jede Person die
+                Rolle und speichere das Projekt. Bei fehlendem Foto oder einer mehrdeutigen
+                Zuordnung erscheinen Initialen.
+              </p>
+              <p>
+                Zum dauerhaften Speichern der Verknüpfungen braucht die Instanz die aktuellen
+                SharePoint-Spalten. Wenn SharePoint die Konten beim Speichern nicht bestätigt, öffne
+                das Projekt erneut. Fehlt die Auswahl, kann ein Superadmin die Spalten
+                «ProjektleitungIdentifier» und «UserIdentifier» prüfen.
+              </p>
+            </>
+          ),
+        },
+        {
           id: 'aktualisieren-heading',
           title: 'Bestehende Projekte',
           body: (
             <Explanations
               items={[
+                [
+                  'Termin prüfen',
+                  'Dieser Filter zeigt eigene offene Projekte mit einem Enddatum vor heute. Abgeschlossene, gestoppte und gespiegelte Projekte bleiben ausgeblendet.',
+                ],
                 [
                   'Bearbeiten',
                   'Öffne in der Projektliste «Bearbeiten». Prüfe Zeitraum, Status, Fortschritt, Phase, Verantwortung, nächsten Meilenstein und die verknüpften Dokumente.',
@@ -95,7 +123,7 @@ export default function ProjekteVerwalten() {
                 keinen Zugriff hast.
               </p>
               <p>
-                Steht in der Adminliste «Read-only Spiegelung», kannst du das Projekt nur in der
+                Steht in der Adminliste «Gespiegelt · Nur lesen», kannst du das Projekt nur in der
                 Quellinstanz ändern. Die Projektdetails nennen die Quelle. Fehlt dir dort die
                 Berechtigung, wende dich an die zuständige Administration.
               </p>

@@ -18,6 +18,7 @@ export interface Project {
   mirrorSourceInstanceSlug?: string;
   mirrorSourceInstanceName?: string;
   projektleitung: string;
+  projektleitungIdentifier?: string;
   projektleitungImageUrl?: string | null;
   teamMembers?: TeamMember[];
   bisher: string;

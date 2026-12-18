@@ -84,6 +84,21 @@ The seed creates the `sample` instance, sample feedback including one completed 
 - The activity indicator polls every 15 seconds while the tab is visible. Its feed is authenticated, permission-checked, and limited to `visibility = instance` events for the active roadmap instance.
 - Admin, support, and security events remain outside the shared instance feed. New deployments must apply the audit table with `yarn prisma:deploy` before restarting the application.
 
+## Directory photos
+
+- On existing sites, a superadmin can open **Instanzen verwalten**, then **Listen** and **Spalten aktualisieren** for **Roadmap Projects** and **Roadmap Team Members**. Review the proposed changes. Updating the whole schema can also touch unrelated fields. For a targeted rollout, add only the optional single-line text columns `ProjektleitungIdentifier` and `UserIdentifier`, respectively, with a maximum length of 255. Existing text names still work without these columns. Do not overwrite or recreate a populated list to add them.
+- An instance admin can select the project lead in **Planung und Projektleitung** and members in **Team-Mitglieder**. Save and reopen to check the association. Free typing a different lead clears its previous association. Existing entries are never linked based on a partial name. No automatic backfill is run.
+- The authorised `/api/user-photo` route tries the active site first. With a configured `SP_PEOPLE_PICKER_SITE_URL` or `SP_PEOPLE_PICKER_INSTANCE_SLUG`, it can retry the same account using the directory connection. The internal proxy accepts only the expected signed photo reads for this path. A profile URL never controls the upstream host. Mirrored projects omit the source account identifiers.
+- For a missing portrait, inspect the response to that image request in the browser. `X-Roadmap-Photo-Status` reports `no-unique-account` (check the selected person), `not-found` (check the photo in SharePoint), `access-denied` (check service account access), `not-an-image` (for example an HTML login page), `unavailable` or `lookup-failed` (check connectivity and configuration). An HTTP 401 or 403 on the roadmap endpoint itself indicates a login or instance-access issue. Avoid sharing URLs, cookies or headers containing account details.
+
+## Release notes
+
+- Signed-in users open **Was ist neu?** at `/release-notes` to see published changes across all instances. The date is the rollout day in Switzerland. Search includes versions, titles, years and change text.
+- Database superadmins can open **Updates verwalten** at `/admin/release-notes`. Save drafts, enter one change per line under **Neu**, **Verbessert** or **Behoben**, confirm the rollout date, preview and publish. Drafts can have a future date. Publication requires a date no later than today in Europe/Zurich.
+- Editing published text keeps the original notification timestamp. Withdrawing hides a note and turns it back into a draft. Only drafts can be deleted. Concurrent edits are checked using a revision number.
+- The navigation dot compares the latest publication timestamp with a browser-local, per-account marker. Opening the visible updates page marks the current list as seen. No read history is sent to the server.
+- Apply the reviewed Prisma migration with `yarn prisma:deploy` before restarting the application. The migration adds two **unpublished** drafts covering the roadmap overview and the administration and photo updates. Confirm the actual rollout dates and wording in the editor before publishing. Fresh Docker databases include the same migration.
+
 ## Conventions and Guardrails
 
 - Use `clientDataService` for new APIs; add new fields only to `candidateFields` (probing handles validity).

@@ -15,6 +15,18 @@ import {
   buildInstanceAwareUrl,
   getAdminSessionState,
 } from '@/utils/auth';
+import {
+  InstanceBadge,
+  CheckInstance,
+  InstanceFilters,
+  type HealthFilter,
+} from '@/components/admin/InstanceHealth';
+import styles from '@/components/admin/Instances.module.css';
+import {
+  instanceStatus,
+  resolveListStatus,
+  type SharePointListStatus,
+} from '@/utils/instanceStatus';
 import type { RoadmapInstanceSummary } from '@/types/roadmapInstance';
 import { SHAREPOINT_LIST_DEFINITIONS } from '@/utils/sharePointLists';
 import { getInstanceBadge, setInstanceBadgeMetadata } from '@/utils/instanceMirroring';
@@ -76,8 +88,6 @@ const defaultForm: AdminFormState = {
   trustedCaPath: '',
   hostsInput: '',
 };
-
-type SharePointListStatus = 'created' | 'ensured' | 'missing' | 'error' | 'unknown';
 
 const listStatusLabels: Record<SharePointListStatus, string> = {
   created: 'neu erstellt',
@@ -355,30 +365,6 @@ const getReturnedInstance = (payload: unknown): RoadmapInstanceSummary | null =>
     : null;
 };
 
-const resolveListStatus = (
-  health: RoadmapInstanceSummary['health'],
-  def: (typeof SHAREPOINT_LIST_DEFINITIONS)[number]
-): SharePointListStatus => {
-  if (!health?.lists) return 'unknown';
-  const { missing = [], created = [], ensured = [] } = health.lists;
-  const identifiers = [def.title, def.key, ...(def.aliases ?? [])].map((value) =>
-    value.toLowerCase()
-  );
-  const matches = (value: string) => identifiers.includes(value.toLowerCase());
-  if (missing.some(matches)) return 'missing';
-  const relatedError = Object.keys(health.lists.errors ?? {}).some((key) => {
-    const normalized = key.toLowerCase().replace(/^(action|overview|schema):/, '');
-    return identifiers.some(
-      (identifier) => normalized === identifier || normalized.startsWith(`${identifier}.`)
-    );
-  });
-  const relatedSchemaMismatch = Object.keys(health.lists.schemaMismatches ?? {}).some(matches);
-  if (relatedError || relatedSchemaMismatch) return 'error';
-  if (created.some(matches)) return 'created';
-  if (ensured.some(matches)) return 'ensured';
-  return 'unknown';
-};
-
 const InstancesLanding = (props: {
   returnUrl: string;
   entraEnabled: boolean;
@@ -452,6 +438,8 @@ const InstancesLanding = (props: {
 const AdminInstancesPage = () => {
   const [instances, setInstances] = useState<RoadmapInstanceSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [healthFilter, setHealthFilter] = useState<HealthFilter>('all');
+  const [showForm, setShowForm] = useState(false);
   const [instanceQuery, setInstanceQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<AdminFormState>(defaultForm);
@@ -499,7 +487,14 @@ const AdminInstancesPage = () => {
     return { 'Content-Type': 'application/json' };
   };
 
+  const showEditor = () => {
+    setShowForm(true);
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLInputElement>('#instance-form input')?.focus()
+    );
+  };
   const resetForm = () => {
+    setShowForm(false);
     setForm(defaultForm);
     setMode('create');
     setSelectedSlug(null);
@@ -653,6 +648,7 @@ const AdminInstancesPage = () => {
   };
 
   const handleEdit = (instance: RoadmapInstanceSummary) => {
+    showEditor();
     setSelectedSlug(instance.slug);
     setMode('edit');
     setForm({
@@ -764,6 +760,8 @@ const AdminInstancesPage = () => {
   const addSuperAdmin = async () => {
     const username = (selectedSuperAdminUser?.value || superAdminUsername).trim();
     if (!username) return;
+    if (!window.confirm('«' + username + '» als Superadmin für alle Instanzen berechtigen?'))
+      return;
     setSuperAdminSaving(true);
     setSuperAdminError(null);
     try {
@@ -839,7 +837,13 @@ const AdminInstancesPage = () => {
   };
 
   const deleteInstance = async (slug: string) => {
-    if (!window.confirm(`Instanz "${slug}" wirklich löschen?`)) return;
+    const target = instances.find((instance) => instance.slug === slug);
+    if (
+      !window.confirm(
+        'Instanz «' + (target?.displayName || slug) + '» (' + slug + ') wirklich löschen?'
+      )
+    )
+      return;
     setSaving(true);
     setError(null);
     try {
@@ -1167,35 +1171,20 @@ const AdminInstancesPage = () => {
   };
 
   const normalizedInstanceQuery = instanceQuery.trim().toLocaleLowerCase('de-CH');
-  const filteredInstances = normalizedInstanceQuery
-    ? instances.filter((instance) =>
-        [
-          instance.displayName,
-          instance.slug,
-          instance.department,
-          ...(instance.hosts ?? []),
-          ...(instance.allowedDepartments ?? []),
-        ].some((value) => value?.toLocaleLowerCase('de-CH').includes(normalizedInstanceQuery))
-      )
-    : instances;
-  const hasListHealthIssues = (instance: RoadmapInstanceSummary) =>
-    Boolean(
-      instance.health?.lists.missing.length ||
-      Object.keys(instance.health?.lists.errors ?? {}).length ||
-      Object.keys(instance.health?.lists.schemaMismatches ?? {}).length
-    );
-  const healthyInstanceCount = instances.filter(
-    (instance) => instance.health?.permissions.status === 'ok' && !hasListHealthIssues(instance)
-  ).length;
-  const attentionInstanceCount = instances.filter((instance) => {
-    const permissionStatus = instance.health?.permissions.status;
+  const filteredInstances = instances.filter((instance) => {
+    if (healthFilter !== 'all' && instanceStatus(instance.health).status !== healthFilter)
+      return false;
     return (
-      permissionStatus === 'error' ||
-      permissionStatus === 'insufficient' ||
-      hasListHealthIssues(instance)
+      !normalizedInstanceQuery ||
+      [
+        instance.displayName,
+        instance.slug,
+        instance.department,
+        ...(instance.hosts ?? []),
+        ...(instance.allowedDepartments ?? []),
+      ].some((value) => value?.toLocaleLowerCase('de-CH').includes(normalizedInstanceQuery))
     );
-  }).length;
-
+  });
   if (tokenMissing) {
     return (
       <AdminSubpageLayout
@@ -1226,16 +1215,15 @@ const AdminInstancesPage = () => {
   return (
     <AdminSubpageLayout
       eyebrow="Admin"
-      title="Roadmap Instanzen"
-      description={
-        <>
-          Erstelle neue Instanzen, ändere SharePoint-Zugänge oder ordne Hostnamen zu. Bereite
-          Hostnamen, Service-Accounts und Umgebungsvariablen zentral vor.
-        </>
-      }
+      title="Instanzen verwalten"
+      mainClassName={styles.main}
+      description="Prüfe die Verbindung mit SharePoint und verwalte Zugänge, Listen und Hostnamen."
       breadcrumbs={[{ label: 'Admin', href: '/admin' }, { label: 'Instanzen' }]}
       actions={
         <div className="flex flex-wrap gap-2">
+          <Link className="pill-button" href="/admin/release-notes">
+            Updates verwalten
+          </Link>
           <Link
             href={ORBIT_URL}
             target="_blank"
@@ -1248,11 +1236,7 @@ const AdminInstancesPage = () => {
             type="button"
             onClick={() => {
               resetForm();
-              window.setTimeout(
-                () =>
-                  document.getElementById('instance-form')?.scrollIntoView({ behavior: 'smooth' }),
-                0
-              );
+              showEditor();
             }}
             className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
           >
@@ -1269,15 +1253,12 @@ const AdminInstancesPage = () => {
       )}
 
       <section className="grid gap-8">
-        <div
-          id="instance-form"
-          className="order-2 scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900/60 p-6 "
-        >
+        <div id="instance-form" hidden={!showForm} className={styles.instanceForm}>
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-semibold text-white">
               {mode === 'create' ? 'Neue Instanz' : `Instanz bearbeiten (${selectedSlug})`}
             </h2>
-            {mode === 'edit' && (
+            {showForm && (
               <button
                 type="button"
                 onClick={resetForm}
@@ -1548,39 +1529,14 @@ const AdminInstancesPage = () => {
           </div>
         </div>
 
-        <div className="order-1 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
-              <p className="text-xs font-semibold normal-case tracking-normal text-slate-400">
-                Instanzen
-              </p>
-              <p className="mt-1 text-3xl font-semibold text-white">{instances.length}</p>
-            </div>
-            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4">
-              <p className="text-xs font-semibold normal-case tracking-normal text-emerald-200">
-                Bereit
-              </p>
-              <p className="mt-1 text-3xl font-semibold text-white">{healthyInstanceCount}</p>
-            </div>
-            <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4">
-              <p className="text-xs font-semibold normal-case tracking-normal text-amber-200">
-                Prüfen
-              </p>
-              <p className="mt-1 text-3xl font-semibold text-white">{attentionInstanceCount}</p>
-            </div>
-          </div>
+        <div className={styles.list}>
+          <InstanceFilters instances={instances} filter={healthFilter} select={setHealthFilter} />
 
           <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-xs font-semibold normal-case tracking-normal text-sky-300">
-                Übersicht
-              </p>
               <h2 className="mt-1 text-xl font-semibold text-white">Bestehende Instanzen</h2>
-              <p className="mt-1 text-sm text-slate-400">
-                Status prüfen, konfigurieren und SharePoint-Listen verwalten.
-              </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={provisionAllInstances}
@@ -1591,7 +1547,7 @@ const AdminInstancesPage = () => {
                 )}
                 title="Versucht fehlende Listen/Spalten für alle Instanzen anzulegen"
               >
-                {bulkProvisioning ? 'Provisioniere …' : 'Alle provisionieren'}
+                {bulkProvisioning ? 'Provisioniere …' : 'Alle Listen ergänzen'}
               </button>
               <button
                 type="button"
@@ -1602,7 +1558,10 @@ const AdminInstancesPage = () => {
               </button>
             </div>
           </div>
-          <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/40 p-4">
+          <details className={styles.users}>
+            <summary>
+              Superadmins verwalten <span>{superAdminLoading ? '…' : superAdmins.length}</span>
+            </summary>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-white">Superadmins</h3>
@@ -1653,6 +1612,7 @@ const AdminInstancesPage = () => {
               <input
                 type="text"
                 className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                aria-label="Notiz zum Superadmin"
                 placeholder="Notiz (optional)"
                 value={superAdminNote}
                 onChange={(e) => setSuperAdminNote(e.target.value)}
@@ -1707,8 +1667,8 @@ const AdminInstancesPage = () => {
                 ))
               )}
             </div>
-          </div>
-          <label className="mt-6 block">
+          </details>
+          <label className="mt-4 block">
             <span className="sr-only">Instanzen durchsuchen</span>
             <input
               type="search"
@@ -1745,39 +1705,16 @@ const AdminInstancesPage = () => {
               {filteredInstances.map((instance) => {
                 const panelState = listPanels[instance.slug] ?? createListPanelState();
                 return (
-                  <article
-                    key={instance.slug}
-                    className="rounded-xl border border-slate-800 bg-slate-950/40 p-4"
-                  >
-                    {instance.health && (
-                      <div className="mb-2 flex flex-wrap items-center gap-2">
-                        <span
-                          className={clsx(
-                            'inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold',
-                            instance.health.permissions.status === 'ok' &&
-                              'bg-emerald-500/20 text-emerald-200 border border-emerald-500/40',
-                            instance.health.permissions.status === 'insufficient' &&
-                              'bg-amber-500/20 text-amber-200 border border-amber-500/40',
-                            instance.health.permissions.status === 'error' &&
-                              'bg-rose-500/20 text-rose-200 border border-rose-500/40',
-                            instance.health.permissions.status === 'unknown' &&
-                              'bg-slate-700/40 text-slate-300 border border-slate-700/60'
-                          )}
-                          title={instance.health.permissions.message || undefined}
-                        >
-                          {instance.health.permissions.status === 'ok' && 'SharePoint bereit'}
-                          {instance.health.permissions.status === 'insufficient' &&
-                            'Berechtigungen fehlen'}
-                          {instance.health.permissions.status === 'error' && 'SharePoint-Fehler'}
-                          {instance.health.permissions.status === 'unknown' && 'Status unbekannt'}
-                        </span>
-                        {instance.health.checkedAt && (
-                          <span className="text-xs text-slate-500">
-                            geprüft: {formatTimestamp(instance.health.checkedAt) || ''}
-                          </span>
+                  <article key={instance.slug} className={styles.row}>
+                    <div className={styles.statusLine}>
+                      <InstanceBadge health={instance.health} />
+                      {instance.health?.checkedAt &&
+                        instanceStatus(instance.health).status !== 'unknown' && (
+                          <time dateTime={instance.health.checkedAt}>
+                            {formatTimestamp(instance.health.checkedAt)}
+                          </time>
                         )}
-                      </div>
-                    )}
+                    </div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="text-lg font-semibold text-white">{instance.displayName}</h3>
@@ -1786,11 +1723,21 @@ const AdminInstancesPage = () => {
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2">
+                        {instanceStatus(instance.health).status === 'unknown' && (
+                          <CheckInstance
+                            instance={instance}
+                            onChecked={(checked) =>
+                              setInstances((current) =>
+                                current.map((item) => (item.slug === checked.slug ? checked : item))
+                              )
+                            }
+                          />
+                        )}
                         <Link
                           href={`/admin/instances/${instance.slug}/health`}
                           className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-200 transition hover:border-sky-400 hover:text-white"
                         >
-                          Health
+                          Statusdetails
                         </Link>
                         <button
                           type="button"
@@ -1801,6 +1748,7 @@ const AdminInstancesPage = () => {
                         </button>
                         <button
                           type="button"
+                          aria-expanded={panelState.isOpen}
                           onClick={() => toggleListPanel(instance)}
                           className={clsx(
                             'rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-200 transition hover:border-sky-400 hover:text-white',
@@ -2075,13 +2023,16 @@ const AdminInstancesPage = () => {
               {instances.length > 0 && filteredInstances.length === 0 && (
                 <div className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-slate-400">
                   <p className="font-medium text-white">Keine passende Instanz</p>
-                  <p className="mt-1 text-sm">Passe den Suchbegriff an oder lösche ihn.</p>
+                  <p className="mt-1 text-sm">Passe die Suche oder den Statusfilter an.</p>
                   <button
                     type="button"
-                    onClick={() => setInstanceQuery('')}
+                    onClick={() => {
+                      setHealthFilter('all');
+                      setInstanceQuery('');
+                    }}
                     className="mt-3 text-sm font-semibold text-sky-300 underline underline-offset-4 hover:text-sky-200"
                   >
-                    Suche zurücksetzen
+                    Filter zurücksetzen
                   </button>
                 </div>
               )}

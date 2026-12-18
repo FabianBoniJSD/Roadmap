@@ -1,3 +1,4 @@
+import { adminHome } from '@/utils/adminProjects';
 import { useRouter } from 'next/router';
 import { forceServerSideRendering } from '@/utils/serverRendering';
 
@@ -12,6 +13,7 @@ import { buildInstanceAwareUrl } from '@/utils/auth';
 
 const EditCategoryPage: FC = () => {
   const router = useRouter();
+  const home = adminHome(router.query, 'categories');
   const { id } = router.query;
 
   const [category, setCategory] = useState<Category | null>(null);
@@ -58,7 +60,7 @@ const EditCategoryPage: FC = () => {
   }, [id, router.asPath]);
 
   const handleCancel = () => {
-    router.push({ pathname: '/admin', query: router.query });
+    void router.push(home);
   };
 
   const handleSave = async (categoryData: Omit<Category, 'id'>) => {
@@ -84,16 +86,16 @@ const EditCategoryPage: FC = () => {
       throw new Error(payload?.error || 'Kategorie konnte nicht gespeichert werden.');
     }
 
-    router.push({ pathname: '/admin', query: router.query });
+    await router.push(home);
   };
 
   return (
     <AdminSubpageLayout
       title="Kategorie bearbeiten"
-      description="Passen Sie Name, Farbe und Icon an, um die Roadmap übersichtlich zu halten."
+
       breadcrumbs={[
-        { label: 'Admin', href: '/admin' },
-        { label: 'Kategorien' },
+        { label: 'Admin', href: home },
+        { label: 'Kategorien', href: home },
         { label: 'Bearbeiten' },
       ]}
     >
@@ -108,15 +110,20 @@ const EditCategoryPage: FC = () => {
           </p>
           <button
             type="button"
-            onClick={() => router.push({ pathname: '/admin', query: router.query })}
+            onClick={() => router.push(home)}
             className="mt-4 rounded-full bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-400"
           >
             Zurück zum Dashboard
           </button>
         </section>
       ) : (
-        <section className="rounded-3xl border border-slate-800/70 bg-slate-950/70 px-6 py-8 sm:px-9">
-          <CategoryForm category={category} onSave={handleSave} onCancel={handleCancel} />
+        <section>
+          <CategoryForm
+            key={category.id}
+            category={category}
+            onSave={handleSave}
+            onCancel={handleCancel}
+          />
         </section>
       )}
     </AdminSubpageLayout>

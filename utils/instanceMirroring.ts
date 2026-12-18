@@ -166,6 +166,9 @@ const mapMirroredProject = (
   sourceInstance: Pick<RoadmapInstanceConfig, 'slug' | 'displayName'>
 ): Project => ({
   ...project,
+  // Source directory accounts stay in the owning instance.
+  projektleitungIdentifier: undefined,
+  projektleitungImageUrl: null,
   teamMembers: project.teamMembers?.map(({ name, role, projectId, id }) => ({
     name,
     role,

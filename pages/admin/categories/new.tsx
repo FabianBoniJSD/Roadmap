@@ -1,3 +1,4 @@
+import { adminHome } from '@/utils/adminProjects';
 import { useRouter } from 'next/router';
 import { forceServerSideRendering } from '@/utils/serverRendering';
 
@@ -11,9 +12,10 @@ import type { Category } from '@/types';
 
 const NewCategoryPage: FC = () => {
   const router = useRouter();
+  const home = adminHome(router.query, 'categories');
 
   const handleCancel = () => {
-    router.push({ pathname: '/admin', query: router.query });
+    void router.push(home);
   };
 
   const handleSave = async (categoryData: Omit<Category, 'id'>) => {
@@ -32,16 +34,20 @@ const NewCategoryPage: FC = () => {
       throw new Error(payload?.error || 'Kategorie konnte nicht gespeichert werden.');
     }
 
-    router.push({ pathname: '/admin', query: router.query });
+    await router.push(home);
   };
 
   return (
     <AdminSubpageLayout
       title="Neue Kategorie anlegen"
-      description="Strukturieren Sie die Roadmap, indem Sie Themenbereiche mit eindeutigen Farben und Icons versehen."
-      breadcrumbs={[{ label: 'Admin', href: '/admin' }, { label: 'Kategorien' }, { label: 'Neu' }]}
+
+      breadcrumbs={[
+        { label: 'Admin', href: home },
+        { label: 'Kategorien', href: home },
+        { label: 'Neu' },
+      ]}
     >
-      <section className="rounded-3xl border border-slate-800/70 bg-slate-950/70 px-6 py-8 sm:px-9">
+      <section>
         <CategoryForm onSave={handleSave} onCancel={handleCancel} />
       </section>
     </AdminSubpageLayout>

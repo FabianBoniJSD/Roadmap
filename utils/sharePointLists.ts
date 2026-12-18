@@ -55,6 +55,11 @@ export const SHAREPOINT_LIST_DEFINITIONS: SharePointListDefinition[] = [
           '<Field DisplayName="Projektleitung" Name="Projektleitung" Type="Text" MaxLength="120" />',
       },
       {
+        name: 'ProjektleitungIdentifier',
+        schemaXml:
+          '<Field DisplayName="ProjektleitungIdentifier" Name="ProjektleitungIdentifier" Type="Text" MaxLength="255" Required="FALSE" />',
+      },
+      {
         name: 'Bisher',
         schemaXml:
           '<Field DisplayName="Bisher" Name="Bisher" Type="Note" NumLines="10" RichText="FALSE" />',

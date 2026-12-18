@@ -199,10 +199,16 @@ const ProjectDetailPage: FC<{ accessDenied?: boolean }> = ({ accessDenied }) => 
   const year = new Date().getFullYear();
   const instanceQuery = instanceSlug ? { [INSTANCE_QUERY_PARAM]: instanceSlug } : {};
   const fromOverview = router.query.from === 'overview';
-  const roadmapHref = {
-    pathname: fromOverview ? '/landing' : '/roadmap',
-    query: { ...instanceQuery, ...roadmapViewQuery(parseRoadmapView(router.query, year), year) },
-  };
+  const fromAdmin = router.query.from === 'admin';
+  const roadmapHref = fromAdmin
+    ? { pathname: '/admin', query: { ...instanceQuery, tab: 'projects' } }
+    : {
+        pathname: fromOverview ? '/landing' : '/roadmap',
+        query: {
+          ...instanceQuery,
+          ...roadmapViewQuery(parseRoadmapView(router.query, year), year),
+        },
+      };
 
   if (accessDeniedState) {
     return (
@@ -241,7 +247,7 @@ const ProjectDetailPage: FC<{ accessDenied?: boolean }> = ({ accessDenied }) => 
           )}
           <Link className="pill-button" href={roadmapHref}>
             <FiArrowLeft aria-hidden="true" />
-            {fromOverview ? 'Zur Projektübersicht' : 'Zur Roadmap'}
+            {fromAdmin ? 'Zum Adminbereich' : fromOverview ? 'Zur Projektübersicht' : 'Zur Roadmap'}
           </Link>
         </section>
       </PageShell>
@@ -269,7 +275,7 @@ const ProjectDetailPage: FC<{ accessDenied?: boolean }> = ({ accessDenied }) => 
       <div className={styles.toolbar}>
         <Link className="plain-action" href={roadmapHref}>
           <FiArrowLeft aria-hidden="true" />
-          {fromOverview ? 'Zur Projektübersicht' : 'Zur Roadmap'}
+          {fromAdmin ? 'Zum Adminbereich' : fromOverview ? 'Zur Projektübersicht' : 'Zur Roadmap'}
         </Link>
         <div className={styles.actions}>
           {!project.isReadOnlyMirror && (

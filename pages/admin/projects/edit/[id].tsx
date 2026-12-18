@@ -1,3 +1,5 @@
+import { ProjectSaveError } from '@/utils/projectForm';
+import { adminHome } from '@/utils/adminProjects';
 import { useRouter } from 'next/router';
 import { getAttachmentMaxBytes } from '@/utils/attachmentDocuments';
 import { useEffect, useRef, useState, type FC } from 'react';
@@ -11,7 +13,11 @@ import { buildAttachmentDownloadUrl } from '@/utils/attachmentUrls';
 import { clientDataService } from '@/utils/clientDataService';
 import { INSTANCE_QUERY_PARAM } from '@/utils/instanceConfig';
 import { parseMirroredProjectId } from '@/utils/instanceMirroring';
-import { buildProjectSaveNoticeQuery, countUniqueMirrorTargets } from '@/utils/projectSaveNotice';
+import {
+  buildProjectSaveNoticeQuery,
+  countUniqueMirrorTargets,
+  hasUnconfirmedAccounts,
+} from '@/utils/projectSaveNotice';
 
 type Attachment = {
   DocumentId: string;
@@ -25,6 +31,7 @@ export const getServerSideProps = async () => ({
 
 const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxBytes }) => {
   const router = useRouter();
+  const home = adminHome(router.query, 'projects');
   const { id } = router.query;
   const instanceQuery = router.query?.[INSTANCE_QUERY_PARAM];
   const instanceSlug = Array.isArray(instanceQuery) ? instanceQuery[0] : instanceQuery || null;
@@ -67,6 +74,7 @@ const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxByte
       try {
         setLoading(true);
         setError(null);
+        setProject(null);
 
         const [projectResponse, categoriesResponse, attachmentsData, instancesResponse] =
           await Promise.all([
@@ -134,14 +142,13 @@ const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxByte
         setInstanceBadgeOptionsError(
           instancesResponse.ok
             ? null
-            : 'Spiegelziele konnten nicht geladen werden. Laden Sie die Seite erneut.'
+            : 'Spiegelziele konnten nicht geladen werden. Lade die Seite erneut.'
         );
         setTeamMembers(Array.isArray(projectData?.teamMembers) ? projectData.teamMembers : []);
         setAttachments(attachmentsData);
-      } catch (err) {
-        console.error('Error fetching project data:', err);
+      } catch {
         if (requestId !== fetchRequestIdRef.current) return;
-        setError('Projekt konnte nicht geladen werden. Bitte versuchen Sie es erneut.');
+        setError('Projekt konnte nicht geladen werden. Bitte versuche es erneut.');
       } finally {
         if (requestId !== fetchRequestIdRef.current) return;
         setLoading(false);
@@ -153,7 +160,7 @@ const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxByte
   }, [id, router.asPath]);
 
   const handleCancel = () => {
-    router.push({ pathname: '/admin', query: router.query });
+    void router.push(home);
   };
 
   const handleFileSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -215,6 +222,8 @@ const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxByte
     const projectId = project?.id || (typeof id === 'string' ? id : null);
     if (!projectId) return;
 
+    const file = attachments.find((item) => item.DocumentId === documentId);
+    if (!window.confirm('«' + (file?.FileName || 'Anhang') + '» aus SharePoint löschen?')) return;
     setUploadError('');
     const ok = await clientDataService.deleteAttachment(projectId, documentId);
     if (ok) {
@@ -225,112 +234,96 @@ const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxByte
   };
 
   const handleSubmit = async (updatedProject: Project) => {
-    try {
-      const projectToSave: Project = {
-        id: updatedProject.id,
-        title: updatedProject.title || '',
-        projectType: updatedProject.projectType || 'long',
-        category: updatedProject.category || '',
-        startQuarter: updatedProject.startQuarter || '',
-        endQuarter: updatedProject.endQuarter || '',
-        description: updatedProject.description || '',
-        status: updatedProject.status || 'planned',
-        badges: updatedProject.badges || [],
-        projektleitung: updatedProject.projektleitung || '',
-        bisher: updatedProject.bisher || '',
-        zukunft: updatedProject.zukunft || '',
-        fortschritt:
-          typeof updatedProject.fortschritt === 'number' ? updatedProject.fortschritt : 0,
-        geplante_umsetzung: updatedProject.geplante_umsetzung || '',
-        budget: updatedProject.budget || '',
-        startDate: '',
-        endDate: '',
-        projektphase: updatedProject.projektphase || undefined,
-        naechster_meilenstein: updatedProject.naechster_meilenstein || '',
-        ProjectFields: [] as string[],
-        teamMembers: updatedProject.teamMembers,
-        links: updatedProject.links,
-      };
+    const projectToSave: Project = {
+      id: updatedProject.id,
+      title: updatedProject.title || '',
+      projectType: updatedProject.projectType || 'long',
+      category: updatedProject.category || '',
+      startQuarter: updatedProject.startQuarter || '',
+      endQuarter: updatedProject.endQuarter || '',
+      description: updatedProject.description || '',
+      status: updatedProject.status || 'planned',
+      badges: updatedProject.badges || [],
+      projektleitung: updatedProject.projektleitung || '',
+      projektleitungIdentifier: updatedProject.projektleitungIdentifier,
+      bisher: updatedProject.bisher || '',
+      zukunft: updatedProject.zukunft || '',
+      fortschritt: typeof updatedProject.fortschritt === 'number' ? updatedProject.fortschritt : 0,
+      geplante_umsetzung: updatedProject.geplante_umsetzung || '',
+      budget: updatedProject.budget || '',
+      startDate: '',
+      endDate: '',
+      projektphase: updatedProject.projektphase || undefined,
+      naechster_meilenstein: updatedProject.naechster_meilenstein || '',
+      ProjectFields: [] as string[],
+      teamMembers: updatedProject.teamMembers,
+      links: updatedProject.links,
+    };
 
-      if (updatedProject.startDate) {
-        const startDate = new Date(updatedProject.startDate);
-        if (!Number.isNaN(startDate.getTime())) {
-          projectToSave.startDate = `${startDate.toISOString().split('T')[0]}T00:00:00Z`;
-        }
+    if (updatedProject.startDate) {
+      const startDate = new Date(updatedProject.startDate);
+      if (!Number.isNaN(startDate.getTime())) {
+        projectToSave.startDate = `${startDate.toISOString().split('T')[0]}T00:00:00Z`;
       }
-
-      if (updatedProject.endDate) {
-        const endDate = new Date(updatedProject.endDate);
-        if (!Number.isNaN(endDate.getTime())) {
-          projectToSave.endDate = `${endDate.toISOString().split('T')[0]}T00:00:00Z`;
-        }
-      }
-
-      const projectFieldsRaw = updatedProject.ProjectFields as unknown;
-
-      if (projectFieldsRaw) {
-        if (Array.isArray(projectFieldsRaw)) {
-          projectToSave.ProjectFields = projectFieldsRaw.map((field) => String(field));
-        } else if (typeof projectFieldsRaw === 'string') {
-          const fieldString = projectFieldsRaw;
-          if (fieldString.includes(';') || fieldString.includes(',')) {
-            projectToSave.ProjectFields = fieldString
-              .split(/[;,]/)
-              .map((item) => item.trim())
-              .filter(Boolean);
-          } else {
-            projectToSave.ProjectFields = [fieldString];
-          }
-        } else {
-          projectToSave.ProjectFields = [String(projectFieldsRaw)];
-        }
-      }
-      const response = await fetch(
-        buildInstanceAwareUrl(`/api/projects/${encodeURIComponent(projectToSave.id)}`),
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          credentials: 'same-origin',
-          body: JSON.stringify(projectToSave),
-        }
-      );
-
-      if (!response.ok) {
-        const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error || 'Projekt konnte nicht gespeichert werden.');
-      }
-
-      const mirrorTargetInstanceSlugs = (
-        updatedProject as Project & { mirrorTargetInstanceSlugs?: unknown }
-      ).mirrorTargetInstanceSlugs;
-      await router.push({
-        pathname: '/admin',
-        query: buildProjectSaveNoticeQuery(router.query, {
-          action: 'updated',
-          publishedCount: countUniqueMirrorTargets(mirrorTargetInstanceSlugs, instanceSlug),
-        }),
-      });
-    } catch (err) {
-      console.error('Error saving project:', err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Projekt konnte nicht gespeichert werden. Bitte prüfen Sie die Eingaben.'
-      );
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      throw err instanceof Error ? err : new Error('Projekt konnte nicht gespeichert werden.');
     }
+
+    if (updatedProject.endDate) {
+      const endDate = new Date(updatedProject.endDate);
+      if (!Number.isNaN(endDate.getTime())) {
+        projectToSave.endDate = `${endDate.toISOString().split('T')[0]}T00:00:00Z`;
+      }
+    }
+
+    const projectFieldsRaw = updatedProject.ProjectFields as unknown;
+
+    if (projectFieldsRaw) {
+      if (Array.isArray(projectFieldsRaw)) {
+        projectToSave.ProjectFields = projectFieldsRaw.map((field) => String(field));
+      } else if (typeof projectFieldsRaw === 'string') {
+        const fieldString = projectFieldsRaw;
+        if (fieldString.includes(';') || fieldString.includes(',')) {
+          projectToSave.ProjectFields = fieldString
+            .split(/[;,]/)
+            .map((item) => item.trim())
+            .filter(Boolean);
+        } else {
+          projectToSave.ProjectFields = [fieldString];
+        }
+      } else {
+        projectToSave.ProjectFields = [String(projectFieldsRaw)];
+      }
+    }
+    const response = await fetch(
+      buildInstanceAwareUrl(`/api/projects/${encodeURIComponent(projectToSave.id)}`),
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify(projectToSave),
+      }
+    );
+
+    if (!response.ok) throw new ProjectSaveError(response.status);
+
+    const saved = await response.json().catch(() => null);
+    await router.push({
+      pathname: '/admin',
+      query: buildProjectSaveNoticeQuery(home.query, {
+        action: 'updated',
+        publishedCount: countUniqueMirrorTargets(saved?.mirrorTargetInstanceSlugs, instanceSlug),
+        accountsUnconfirmed: hasUnconfirmedAccounts(projectToSave, saved),
+      }),
+    });
   };
 
   const attachmentsSection = () => (
-    <section className="rounded-3xl border border-slate-800/70 bg-slate-950/70 px-6 py-8 sm:px-9">
+    <section>
       <header className="space-y-1 border-b border-slate-800/60 pb-5">
-        <h2 className="text-lg font-semibold text-white sm:text-xl">Anhänge verwalten</h2>
         <p className="text-sm text-slate-300">
-          Laden Sie Dateien hoch oder entfernen Sie bestehende Dokumente. Unterstützte Formate: PDF,
+          Hochgeladene und gelöschte Dateien werden sofort in SharePoint geändert. Erlaubt sind PDF,
           Office, Bilder, Text, CSV und ZIP (max. {attachmentMaxBytes / (1024 * 1024)}&nbsp;MB je
           Datei).
         </p>
@@ -437,25 +430,12 @@ const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxByte
   return (
     <AdminSubpageLayout
       title="Projekt bearbeiten"
-      description={
-        project
-          ? `Passen Sie die Informationen für „${project.title || 'Unbenanntes Projekt'}“ an.`
-          : 'Projektinformationen anpassen.'
-      }
+      description={project?.title}
       breadcrumbs={[
-        { label: 'Admin', href: '/admin' },
-        { label: 'Projekte' },
+        { label: 'Admin', href: home },
+        { label: 'Projekte', href: home },
         { label: 'Bearbeiten' },
       ]}
-      actions={
-        <button
-          type="button"
-          onClick={() => router.push({ pathname: '/admin', query: router.query })}
-          className="inline-flex items-center gap-2 rounded-full border border-slate-700 px-4 py-2 text-xs font-semibold normal-case tracking-normal text-slate-300 transition hover:border-sky-400 hover:text-white"
-        >
-          Zur Übersicht
-        </button>
-      }
     >
       {loading ? (
         <section className="flex items-center justify-center rounded-3xl border border-slate-800/70 bg-slate-950/70 px-6 py-16 ">
@@ -469,7 +449,7 @@ const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxByte
             </h2>
             <p className="text-sm text-slate-300">
               {error ||
-                'Das gewünschte Projekt konnte nicht geladen werden. Bitte kehren Sie zum Dashboard zurück und wählen Sie ein anderes Projekt aus.'}
+                'Das gewünschte Projekt konnte nicht geladen werden. Kehre zum Dashboard zurück und wähle ein anderes Projekt aus.'}
             </p>
             <div className="flex flex-wrap justify-center gap-3">
               {error && (
@@ -483,7 +463,7 @@ const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxByte
               )}
               <button
                 type="button"
-                onClick={() => router.push({ pathname: '/admin', query: router.query })}
+                onClick={() => router.push(home)}
                 className="rounded-full border border-slate-700 px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-sky-400 hover:text-white"
               >
                 Zurück zum Dashboard
@@ -515,7 +495,7 @@ const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxByte
               </button>
               <button
                 type="button"
-                onClick={() => router.push({ pathname: '/admin', query: router.query })}
+                onClick={() => router.push(home)}
                 className="rounded-full border border-slate-700 px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-sky-400 hover:text-white"
               >
                 Zurück zur Übersicht
@@ -524,39 +504,35 @@ const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxByte
           </div>
         </section>
       ) : (
-        <>
-          <section className="rounded-3xl border border-slate-800/70 bg-slate-950/70 px-6 py-8 sm:px-9">
-            {error && (
-              <div
-                className="mb-6 rounded-2xl border border-rose-500/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100"
-                role="alert"
-                aria-live="assertive"
-              >
-                {error}
-              </div>
-            )}
-            <ProjectForm
-              initialProject={{
-                ...project,
-                teamMembers: teamMembers.map((member) => ({
-                  id: member.id,
-                  name: member.name,
-                  userIdentifier: member.userIdentifier,
-                  role: member.role,
-                  projectId: member.projectId,
-                })),
-              }}
-              categories={categories}
-              instanceBadgeOptions={instanceBadgeOptions}
-              instanceBadgeOptionsError={instanceBadgeOptionsError}
-              instanceSlug={instanceSlug}
-              onSubmit={handleSubmit}
-              onCancel={handleCancel}
-            />
-          </section>
-
-          {resolvedProjectId && attachmentsSection()}
-        </>
+        <ProjectForm
+          key={project.id}
+          attachments={
+            resolvedProjectId && (
+              <details>
+                <summary>
+                  Dokumente und Anhänge <span>{attachments.length}</span>
+                </summary>
+                {attachmentsSection()}
+              </details>
+            )
+          }
+          initialProject={{
+            ...project,
+            teamMembers: teamMembers.map((member) => ({
+              id: member.id,
+              name: member.name,
+              userIdentifier: member.userIdentifier,
+              role: member.role,
+              projectId: member.projectId,
+            })),
+          }}
+          categories={categories}
+          instanceBadgeOptions={instanceBadgeOptions}
+          instanceBadgeOptionsError={instanceBadgeOptionsError}
+          instanceSlug={instanceSlug}
+          onSubmit={handleSubmit}
+          onCancel={handleCancel}
+        />
       )}
     </AdminSubpageLayout>
   );

@@ -1,6 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { withActivityAudit } from '@/utils/auditLog';
 import { clientDataService } from '@/utils/clientDataService';
+import { CategoryInUseError } from '@/utils/categoryUsage';
 import { requireUserSession } from '@/utils/apiAuth';
 import {
   isAdminSessionAllowedForInstance,
@@ -102,6 +103,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
   // DELETE - Delete a category
   else if (req.method === 'DELETE') {
+    if (!/^[1-9]\d*$/.test(id)) return res.status(400).json({ error: 'Invalid category ID' });
     try {
       const session = await requireUserSession(req);
 
@@ -115,13 +117,20 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         return res.status(403).json({ error: 'Forbidden' });
       }
 
-      await clientDataService.withInstance(instance.slug, () =>
-        clientDataService.deleteCategory(id)
+      await clientDataService.withRequestHeaders(forwardedHeaders, () =>
+        clientDataService.withInstance(instance.slug, () => clientDataService.deleteCategory(id))
       );
 
       invalidateRoadmapDataCache(instance.slug);
       res.status(204).end();
-    } catch {
+    } catch (error) {
+      if (error instanceof CategoryInUseError) {
+        return res.status(409).json({
+          error: error.message,
+          projects: error.projects,
+          children: error.children,
+        });
+      }
       console.error('Error deleting category');
       res.status(500).json({ error: 'Failed to delete category' });
     }

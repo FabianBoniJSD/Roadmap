@@ -45,6 +45,47 @@ export default function AdminHelp() {
           ),
         },
         {
+          id: 'updates-heading',
+          title: 'Updates veröffentlichen',
+          body: (
+            <Instructions
+              items={[
+                [
+                  'Entwurf anlegen',
+                  <>
+                    Öffne als Superadmin <HelpLink href="/release-notes">Was ist neu?</HelpLink> und
+                    wähle «Updates verwalten». Bearbeite einen Entwurf oder wähle «Neues Update».
+                  </>,
+                ],
+                [
+                  'Änderungen beschreiben',
+                  'Gib den Titel und das tatsächliche Einführungsdatum an. Beschreibe pro Zeile eine Änderung unter «Neu», «Verbessert» oder «Behoben». Eine Versionsnummer ist optional.',
+                ],
+                [
+                  'Vorschau prüfen',
+                  'Wähle «Vorschau» und kontrolliere Datum und Inhalt. «Veröffentlichen» macht den Eintrag für alle angemeldeten Personen in allen Instanzen sichtbar. Vertrauliche Projektdaten gehören hier nicht hinein.',
+                ],
+                [
+                  'Korrigieren oder zurückziehen',
+                  'Eine Korrektur löst keinen neuen Hinweis aus. Mit «Zurückziehen» wird das Update wieder zu einem Entwurf.',
+                ],
+              ]}
+            />
+          ),
+        },
+        {
+          id: 'status-heading',
+          title: 'Instanzstatus einordnen',
+          body: (
+            <p>
+              Unter «Instanzen verwalten» kannst du als Superadmin nach «Bereit», «Prüfen» und «Noch
+              nicht geprüft» filtern. «Statusdetails» zeigt die letzte Prüfung. Erst wenn du «Prüfen
+              und ergänzen» bestätigst, kann die Prüfung in SharePoint Listen und Spalten anlegen
+              oder anpassen.
+            </p>
+          ),
+        },
+        {
           id: 'loeschen-heading',
           title: 'Vor dem Löschen',
           body: (

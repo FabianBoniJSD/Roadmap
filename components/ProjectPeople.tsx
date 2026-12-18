@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Project } from '@/types';
 import { normalizePersonName, projectPeople } from '@/utils/projectPhotos';
 
@@ -22,8 +22,23 @@ const portraits = [
 
 type Person = { name: string; imageUrl?: string | null };
 
-export function Portrait({ person, preview = false }: { person: Person; preview?: boolean }) {
+export function Portrait({
+  person,
+  preview = false,
+  onAvailability,
+}: {
+  person: Person;
+  preview?: boolean;
+  onAvailability?: (available: boolean) => void;
+}) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!failedUrl || failedUrl !== person.imageUrl) return;
+    // Retry after recovering connectivity. A missing photo must not cause a retry loop.
+    const retry = () => setFailedUrl(null);
+    window.addEventListener('online', retry, { once: true });
+    return () => window.removeEventListener('online', retry);
+  }, [failedUrl, person.imageUrl]);
   const cell = preview ? portraits.indexOf(person.name) : -1;
   if (cell >= 0) {
     return (
@@ -44,7 +59,11 @@ export function Portrait({ person, preview = false }: { person: Person; preview?
         alt=""
         width={40}
         height={40}
-        onError={() => setFailedUrl(person.imageUrl ?? null)}
+        onLoad={onAvailability ? () => onAvailability(true) : undefined}
+        onError={() => {
+          setFailedUrl(person.imageUrl ?? null);
+          onAvailability?.(false);
+        }}
       />
     );
   }

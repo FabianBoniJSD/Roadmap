@@ -91,6 +91,22 @@ model FeedbackVote {
   @@index([userKey])
 }
 
+/// Global product updates. A null publishedAt keeps the entry in the editorial area.
+model ReleaseNote {
+  id          Int       @id @default(autoincrement())
+  title       String
+  version     String?
+  releasedOn  DateTime? @db.Date
+  added       String[]  @default([])
+  changed     String[]  @default([])
+  fixed       String[]  @default([])
+  publishedAt DateTime?
+  revision    Int       @default(1)
+  updatedAt   DateTime  @updatedAt
+
+  @@index([publishedAt])
+}
+
 /// Retired local-chat archive. No active chat route reads or writes this model.
 model SupportConversation {
   id                String           @id @default(cuid())

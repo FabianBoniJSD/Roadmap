@@ -10,3 +10,5 @@ COPY prisma/migrations/20260828120000_add_feedback_completion/migration.sql \
   /docker-entrypoint-initdb.d/003-feedback-completion.sql
 COPY docker/postgres/002-seed.sql \
   /docker-entrypoint-initdb.d/004-seed.sql
+COPY prisma/migrations/20261218160000_add_release_notes/migration.sql \
+  /docker-entrypoint-initdb.d/005-release-notes.sql

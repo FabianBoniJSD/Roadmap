@@ -3,7 +3,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { resolveSharePointSiteUrl } from '@/utils/sharepointEnv';
 import { getSharePointAuthHeaders, SharePointAuthContext } from '@/utils/spAuth';
 import { normalizeSharePointStrategy } from '@/utils/sharePointStrategy';
-import { isProfilePictureFile } from '@/utils/sharePointPhotos';
+import { isDirectoryPhotoRead, isProfilePictureFile } from '@/utils/sharePointPhotos';
 import { getPrimaryCredentials } from '@/utils/userCredentials';
 import {
   getInstanceConfigBySlug,
@@ -546,7 +546,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     ? req.query[SHAREPOINT_PEOPLE_PICKER_SCOPE_PARAM][0]
     : req.query[SHAREPOINT_PEOPLE_PICKER_SCOPE_PARAM];
   const usesGlobalPeoplePickerConnection =
-    isSharePointPeoplePickerPath(apiPath) &&
+    (isSharePointPeoplePickerPath(apiPath) ||
+      isDirectoryPhotoRead(apiPath, requestMethod, trustedInternalRequest)) &&
     requestedPeoplePickerScope === SHAREPOINT_PEOPLE_PICKER_GLOBAL_SCOPE;
   let connectionInstance = instance;
   try {

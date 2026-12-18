@@ -164,6 +164,20 @@ html[data-color-mode='dark'] #__next:has(.site-navigation)::before {
   overflow: hidden;
   white-space: nowrap;
 }
+.site-account:has(.site-portrait) {
+  gap: 8px;
+  padding-inline: 10px;
+}
+.site-account .site-portrait {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.site-portrait .project-avatar {
+  border-color: var(--ds-border-default);
+  width: 28px;
+  height: 28px;
+}
 
 .ds-nav-link svg,
 .site-account svg {
@@ -187,6 +201,29 @@ html[data-color-mode='dark'] #__next:has(.site-navigation)::before {
 .ds-nav-link[aria-current='page'] {
   color: var(--ds-text-inverse);
   background: var(--ds-text-strong);
+}
+
+.site-release-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.site-menu-toggle {
+  position: relative;
+}
+
+.site-menu-toggle .site-release-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 11px;
+  height: 11px;
+  background: var(--ds-text-strong);
+  border: 2px solid var(--ds-bg-elevated-strong);
 }
 
 .ds-color-mode-toggle {
