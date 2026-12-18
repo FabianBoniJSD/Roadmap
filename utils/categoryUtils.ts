@@ -1,6 +1,16 @@
 import { Category } from '@/types';
+import type { CSSProperties } from 'react';
 
 export const UNCATEGORIZED_ID = '__uncategorized__';
+
+// The admin picker stores opaque short or long hex colours. A missing or
+// malformed SharePoint colour must not make a progress label disappear.
+export function categoryAccentStyle(value?: string): CSSProperties {
+  const color = typeof value === 'string' ? value.trim() : '';
+  return {
+    '--category-color': /^#(?:[a-f\d]{3}|[a-f\d]{6})$/i.test(color) ? color : '#808080',
+  } as CSSProperties;
+}
 
 const toTrimmedString = (value: unknown): string => {
   if (value === null || value === undefined) {
@@ -48,9 +58,7 @@ export const findCategoryByAnyValue = (
   }
 
   const lowered = raw.toLowerCase();
-  const byName = categories.find(
-    (cat) => toTrimmedString(cat.name).toLowerCase() === lowered
-  );
+  const byName = categories.find((cat) => toTrimmedString(cat.name).toLowerCase() === lowered);
   if (byName) {
     return byName;
   }
@@ -62,10 +70,7 @@ export const findCategoryByAnyValue = (
  * Normalizes an incoming category value to the canonical category ID when possible.
  * Falls back to the uncategorized sentinel when no match is found.
  */
-export const normalizeCategoryId = (
-  value: unknown,
-  categories: Category[]
-): string => {
+export const normalizeCategoryId = (value: unknown, categories: Category[]): string => {
   const match = findCategoryByAnyValue(value, categories);
   if (match) {
     return match.id;
@@ -97,7 +102,11 @@ export const resolveCategoryName = (
   categories: Category[],
   options: ResolveCategoryNameOptions = {}
 ): string => {
-  const { emptyLabel = 'Unkategorisiert', unknownLabel = 'Unknown', preferRawFallback = true } = options;
+  const {
+    emptyLabel = 'Unkategorisiert',
+    unknownLabel = 'Unknown',
+    preferRawFallback = true,
+  } = options;
 
   if (Array.isArray(categories) && categories.length > 0) {
     const match = findCategoryByAnyValue(value, categories);

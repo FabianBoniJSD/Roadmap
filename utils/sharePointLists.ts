@@ -223,6 +223,11 @@ export const SHAREPOINT_LIST_DEFINITIONS: SharePointListDefinition[] = [
     template: 100,
     fields: [
       {
+        name: 'UserIdentifier',
+        schemaXml:
+          '<Field DisplayName="UserIdentifier" Name="UserIdentifier" Type="Text" MaxLength="255" Required="FALSE" />',
+      },
+      {
         name: 'Role',
         schemaXml: '<Field DisplayName="Role" Name="Role" Type="Text" MaxLength="100" />',
       },

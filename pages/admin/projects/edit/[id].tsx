@@ -541,6 +541,7 @@ const EditProjectPage: FC<{ attachmentMaxBytes: number }> = ({ attachmentMaxByte
                 teamMembers: teamMembers.map((member) => ({
                   id: member.id,
                   name: member.name,
+                  userIdentifier: member.userIdentifier,
                   role: member.role,
                   projectId: member.projectId,
                 })),

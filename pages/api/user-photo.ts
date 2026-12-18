@@ -1,66 +1,20 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { requireUserSession } from '@/utils/apiAuth';
 import { isReadSessionAllowedForInstance } from '@/utils/instanceAccessServer';
-import {
-  getInstanceConfigFromRequest,
-  INSTANCE_COOKIE_NAME,
-  INSTANCE_QUERY_PARAM,
-} from '@/utils/instanceConfig';
-import { prefixBasePath } from '@/utils/nextBasePath';
+import { getInstanceConfigFromRequest } from '@/utils/instanceConfig';
+import { clientDataService } from '@/utils/clientDataService';
 import type { RoadmapInstanceConfig } from '@/types/roadmapInstance';
-import { getInternalApiBaseUrl } from '@/utils/internalApiBaseUrl';
-
-const USERPHOTO_PATH_REGEX = /^\/_layouts\/15\/userphoto\.aspx(?:\?.*)?$/i;
-const PROFILE_PICTURE_LIBRARY_REGEX = /^\/.*\/User(?:%20| )Photos\/Profile(?:%20| )Pictures\/.*$/i;
-
-const normalizeRequestedPath = (value: string): string | null => {
-  const trimmed = String(value || '').trim();
-  if (!trimmed) return null;
-  const withLeadingSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-  if (USERPHOTO_PATH_REGEX.test(withLeadingSlash)) return withLeadingSlash;
-  if (PROFILE_PICTURE_LIBRARY_REGEX.test(withLeadingSlash)) return withLeadingSlash;
-  return null;
-};
-
-const withInstanceSlug = (rawUrl: string, slug: string) => {
-  try {
-    const url = new URL(rawUrl);
-    url.searchParams.set(INSTANCE_QUERY_PARAM, slug);
-    return url.toString();
-  } catch {
-    return rawUrl.includes('?')
-      ? `${rawUrl}&${INSTANCE_QUERY_PARAM}=${encodeURIComponent(slug)}`
-      : `${rawUrl}?${INSTANCE_QUERY_PARAM}=${encodeURIComponent(slug)}`;
-  }
-};
-
-const buildForwardedHeaders = (req: NextApiRequest, instance: RoadmapInstanceConfig) => {
-  const headers = new Headers();
-  headers.set('Accept', '*/*');
-  headers.set('x-roadmap-instance', instance.slug);
-
-  const cookieValue = `${INSTANCE_COOKIE_NAME}=${instance.slug}`;
-  const incomingCookie = typeof req.headers.cookie === 'string' ? req.headers.cookie : '';
-  if (incomingCookie) {
-    const segments = incomingCookie
-      .split(';')
-      .map((segment) => segment.trim())
-      .filter(Boolean)
-      .filter((segment) => !segment.toLowerCase().startsWith(`${INSTANCE_COOKIE_NAME}=`));
-    segments.push(cookieValue);
-    headers.set('cookie', segments.join('; '));
-  } else {
-    headers.set('cookie', cookieValue);
-  }
-
-  if (typeof req.headers.authorization === 'string' && req.headers.authorization.trim()) {
-    headers.set('authorization', req.headers.authorization);
-  }
-
-  return headers;
-};
+import { getInternalSharePointBaseUrl } from '@/utils/internalApiBaseUrl';
+import {
+  photoHandlerPath,
+  profileImageType,
+  sharePointPicturePath,
+} from '@/utils/sharePointPhotos';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Vary', 'Cookie, Authorization');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method not allowed' });
@@ -101,52 +55,56 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(403).json({ error: 'Forbidden' });
   }
 
+  const person = typeof req.query.person === 'string' ? req.query.person.trim() : '';
+  const account = typeof req.query.accountname === 'string' ? req.query.accountname.trim() : '';
   const rawPath = typeof req.query.path === 'string' ? req.query.path : '';
-  const rawAccountName = typeof req.query.accountname === 'string' ? req.query.accountname : '';
+  const path = sharePointPicturePath(rawPath);
   const size =
     typeof req.query.size === 'string' && /^[sml]$/i.test(req.query.size)
       ? req.query.size.toUpperCase()
       : 'L';
-
-  const normalizedPath = rawPath ? normalizeRequestedPath(rawPath) : null;
-  if (!normalizedPath && !rawAccountName.trim()) {
-    return res.status(400).json({ error: 'Missing user photo path or account name' });
+  if ((!path && !account && !person) || person.length > 255 || account.length > 512) {
+    return res.status(400).json({ error: 'Invalid photo request' });
   }
 
-  const proxyPath =
-    normalizedPath ||
-    `/_layouts/15/userphoto.aspx?size=${encodeURIComponent(size)}&accountname=${encodeURIComponent(rawAccountName.trim())}`;
-
-  const baseUrl = getInternalApiBaseUrl();
-  const internalUrl = withInstanceSlug(
-    `${baseUrl}${prefixBasePath('/api/sharepoint')}${proxyPath}`,
-    instance.slug
-  );
-
+  const slug = instance.slug;
   try {
-    const response = await fetch(internalUrl, {
-      method: 'GET',
-      headers: buildForwardedHeaders(req, instance),
-    });
+    const image = await clientDataService.withRequestHeaders(requestHeaders, () =>
+      clientDataService.withInstance(slug, async () => {
+        const target = person
+          ? await clientDataService.resolvePhotoTarget(person)
+          : { path, accountName: account };
+        if (!target) return null;
+        const candidates = new Set([
+          target.path,
+          target.accountName ? photoHandlerPath(target.accountName, size) : null,
+        ]);
 
-    if (!response.ok) {
-      const detail = await response.text().catch(() => '');
-      return res.status(response.status).send(detail || 'User photo request failed');
-    }
-
-    const contentType = response.headers.get('content-type') || 'image/jpeg';
-    const contentLength = response.headers.get('content-length');
-    const cacheControl = response.headers.get('cache-control') || 'private, max-age=300';
-    const buffer = Buffer.from(await response.arrayBuffer());
-
-    res.setHeader('Content-Type', contentType);
-    res.setHeader('Cache-Control', cacheControl);
-    if (contentLength) {
-      res.setHeader('Content-Length', contentLength);
-    }
-    return res.status(200).send(buffer);
+        for (const candidate of candidates) {
+          if (!candidate) continue;
+          const response = await clientDataService
+            .sharePointFetch(getInternalSharePointBaseUrl() + candidate, {
+              headers: { Accept: 'image/*' },
+              redirect: 'error',
+            })
+            .catch(() => null);
+          if (!response?.ok) {
+            await response?.body?.cancel();
+            continue;
+          }
+          const body = await response.arrayBuffer();
+          const type = profileImageType(new Uint8Array(body));
+          if (type) return { bytes: Buffer.from(body), type };
+        }
+        return null;
+      })
+    );
+    if (!image) return res.status(404).end();
+    res.setHeader('Content-Type', image.type);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    return res.status(200).send(image.bytes);
   } catch {
-    console.error('[user-photo] failed to fetch internal sharepoint photo');
-    return res.status(500).json({ error: 'Failed to fetch user photo' });
+    console.error('[user-photo] failed to resolve SharePoint photo');
+    return res.status(502).end();
   }
 }

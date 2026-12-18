@@ -45,6 +45,7 @@ interface RoadmapProps {
   initialTheme: ThemeSettings;
   initialIsAdmin: boolean;
   initialInstanceSlug?: string;
+  overviewPicker?: React.ReactNode;
   preview?: boolean;
   embedded?: boolean;
 }
@@ -58,10 +59,11 @@ const Roadmap: React.FC<RoadmapProps> = ({
   preview = false,
   embedded = false,
   initialInstanceSlug = '',
+  overviewPicker,
 }) => {
   const router = useRouter();
   const slug = router.query[INSTANCE_QUERY_PARAM];
-  const instanceSlug = (Array.isArray(slug) ? slug[0] : slug) || initialInstanceSlug;
+  const instanceSlug = initialInstanceSlug || (Array.isArray(slug) ? slug[0] : slug) || '';
   const thisYear = new Date().getFullYear();
   const [view, setView] = useState<RoadmapView>(() =>
     parseRoadmapView(preview ? {} : router.query, thisYear)
@@ -87,6 +89,7 @@ const Roadmap: React.FC<RoadmapProps> = ({
     initialProjects,
     initialCategories,
     initialProjectOrderByCategory,
+    instanceSlug,
     view,
     isAdmin,
   });
@@ -152,6 +155,7 @@ const Roadmap: React.FC<RoadmapProps> = ({
       pathname: '/project/[id]',
       query: {
         id: projectId,
+        ...(overviewPicker ? { from: 'overview' } : {}),
         ...roadmapViewQuery(view, thisYear),
         ...(instanceSlug ? { [INSTANCE_QUERY_PARAM]: instanceSlug } : {}),
       },
@@ -159,7 +163,7 @@ const Roadmap: React.FC<RoadmapProps> = ({
   };
 
   const timeline = mode === 'timeline';
-  const title = preview ? 'Projektübersicht' : initialTheme.siteTitle;
+  const title = preview || overviewPicker ? 'Projektübersicht' : initialTheme.siteTitle;
   const Heading = embedded ? 'h2' : 'h1';
   const pickCategories = (cats: string[] | null) => updateView({ cats });
   const count = orderedProjects.length;
@@ -174,11 +178,14 @@ const Roadmap: React.FC<RoadmapProps> = ({
       <div className="dashboard-toolbar">
         <div className="dashboard-title">
           <Heading>{title}</Heading>
-          <div aria-live="polite">
-            {preview && <span>Beispieldaten · </span>}
-            {count}
-            {showReset ? ' von ' + displayedProjects.length : ''}{' '}
-            {displayedProjects.length === 1 ? 'Projekt' : 'Projekte'}
+          <div className="dashboard-context">
+            {overviewPicker}
+            <span aria-live="polite">
+              {preview && <span>Beispieldaten · </span>}
+              {count}
+              {showReset ? ' von ' + displayedProjects.length : ''}{' '}
+              {displayedProjects.length === 1 ? 'Projekt' : 'Projekte'}
+            </span>
           </div>
         </div>
         <div className="dashboard-tools">
@@ -190,7 +197,15 @@ const Roadmap: React.FC<RoadmapProps> = ({
             filters={view}
             onChange={updateView}
           />
-          {preview ? (
+          {preview && overviewPicker ? (
+            <Link
+              className="pill-button is-primary instance-open"
+              href={{ pathname: '/roadmap', query: { [INSTANCE_QUERY_PARAM]: instanceSlug } }}
+            >
+              Zur Roadmap
+              <FiArrowUpRight aria-hidden="true" />
+            </Link>
+          ) : preview ? (
             <Link
               className="pill-button is-primary instance-open"
               href="/instances"

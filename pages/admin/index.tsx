@@ -18,6 +18,8 @@ import JSDoITLoader from '@/components/JSDoITLoader';
 import RichTextContent from '@/components/RichTextContent';
 import SharePointUserPicker from '@/components/SharePointUserPicker';
 import SiteHeader from '@/components/SiteHeader';
+import OverviewSetting from '@/components/OverviewSetting';
+import { OVERVIEW_SAMPLE_SETTING } from '@/utils/overview';
 import withAdminAuth from '@/components/withAdminAuth';
 import { AppSettings, Category, Project } from '@/types';
 import {
@@ -109,6 +111,8 @@ const AdminPage: React.FC = () => {
   const [projects, setProjects] = useState<Project[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [settings, setSettings] = useState<AppSettings[]>([]);
+  const overviewSetting = settings.find((setting) => setting.key === OVERVIEW_SAMPLE_SETTING);
+  const otherSettings = settings.filter((setting) => setting.key !== OVERVIEW_SAMPLE_SETTING);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState<string | null>(null);
@@ -897,6 +901,18 @@ const AdminPage: React.FC = () => {
                 className="ds-admin-tab-panel [display:grid] [gap:var(--ds-space-4)]"
                 role="tabpanel"
               >
+                <OverviewSetting
+                  key={effectiveInstanceSlug}
+                  instanceSlug={effectiveInstanceSlug}
+                  setting={overviewSetting}
+                  onSave={(saved) => {
+                    if (effectiveInstanceSlug !== getCurrentBrowserInstanceSlug()) return;
+                    setSettings((current) => [
+                      ...current.filter((item) => item.key !== OVERVIEW_SAMPLE_SETTING),
+                      saved,
+                    ]);
+                  }}
+                />
                 <div className="ds-admin-table-card [overflow-x:auto] [border:1px_solid_var(--ds-border-default)] [border-radius:var(--ds-radius-xl)] [background:color-mix(in_srgb,_var(--ds-bg-elevated-strong)_76%,_transparent)] ">
                   <table className="ds-admin-table [width:100%] [min-width:760px] [border-collapse:collapse] [color:var(--ds-text-default)] [font-size:0.875rem] [text-align:left] [&_th]:[padding:16px_18px] [&_th]:[border-bottom:1px_solid_var(--ds-border-subtle)] [&_th]:[vertical-align:top] [&_td]:[padding:16px_18px] [&_td]:[border-bottom:1px_solid_var(--ds-border-subtle)] [&_td]:[vertical-align:top] [&_th]:[background:var(--ds-bg-soft)] [&_th]:[color:var(--ds-text-muted)] [&_th]:[font-size:0.75rem] [&_th]:[font-weight:600] [&_th]:[letter-spacing:normal] [&_th]:[text-transform:none] [&_tr:last-child_td]:[border-bottom:0] [&_tbody_tr]:[transition:background_var(--ds-duration-fast)_var(--ds-ease-out)] [&_tbody_tr:hover]:[background:var(--ds-bg-soft)] [&_.is-right]:[text-align:right]">
                     <thead>
@@ -908,7 +924,7 @@ const AdminPage: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {settings.map((setting) => (
+                      {otherSettings.map((setting) => (
                         <tr key={setting.id}>
                           <td>
                             <span className="ds-admin-table-title [color:var(--ds-text-strong)] [font-weight:600] [display:inline-flex] [flex-wrap:wrap] [align-items:center] [gap:var(--ds-space-2)]">
@@ -961,14 +977,13 @@ const AdminPage: React.FC = () => {
                           </td>
                         </tr>
                       ))}
-                      {settings.length === 0 && (
+                      {otherSettings.length === 0 && (
                         <tr>
                           <td
                             colSpan={4}
                             className="ds-admin-empty-row [color:var(--ds-text-muted)] [text-align:center]"
                           >
-                            Keine Einstellungen vorhanden. Legen Sie beispielsweise „roadmapTitle“
-                            an, um den Titel der Instanz zu setzen.
+                            Keine weiteren Einstellungen vorhanden.
                           </td>
                         </tr>
                       )}

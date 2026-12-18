@@ -5,7 +5,7 @@ import RoadmapDialog from './RoadmapDialog';
 import { HelpArt } from './help/HelpArt';
 import styles from './RoadmapAbout.module.css';
 
-export default function RoadmapAbout() {
+export default function RoadmapAbout({ authenticated = false }: { authenticated?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -39,8 +39,8 @@ export default function RoadmapAbout() {
             <div>
               <h3>Welches Projekt läuft wann?</h3>
               <p>
-                Die Zeitachse zeigt Laufzeit, Fortschritt und Team. Mit den Beispielprojekten kannst
-                du alles ausprobieren.
+                Die Zeitachse zeigt Laufzeit, Fortschritt und Team. Die Farbe am Balken zeigt, zu
+                welchem Bereich ein Projekt gehört.
               </p>
             </div>
             <HelpArt motif="timeline" className={styles.art} />
@@ -49,8 +49,9 @@ export default function RoadmapAbout() {
             <section>
               <h3>Deine Roadmap öffnen</h3>
               <p>
-                Melde dich mit deinem Microsoft-Konto an und wähle die Instanz deines Bereichs. Dort
-                findest du die für dich freigegebenen Projekte aus SharePoint.
+                {authenticated
+                  ? 'Unter «Projektübersicht» kannst du zwischen deinen freigegebenen Roadmaps wechseln. Die letzte Auswahl bleibt in diesem Browser gespeichert.'
+                  : 'Die Vorschau enthält fünf Beispielprojekte. Melde dich mit deinem Microsoft-Konto an, um die Roadmaps deines Bereichs zu öffnen.'}
               </p>
               <Link
                 href="/instances"

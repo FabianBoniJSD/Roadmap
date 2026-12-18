@@ -1,6 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { withActivityAudit } from '@/utils/auditLog';
 import { clientDataService } from '@/utils/clientDataService';
+import { normalizeTeamMembers } from '@/utils/projectPhotos';
 import { requireUserSession } from '@/utils/apiAuth';
 import {
   isAdminSessionAllowedForInstance,
@@ -16,21 +17,6 @@ import { sanitizeProjectRichTextFields } from '@/utils/richText';
 import { getMirroredProjectsForInstance } from '@/utils/instanceMirroring';
 import { requireAllowedExternalUrl, UnsafeExternalUrlError } from '@/utils/safeUrl';
 import { getInternalApiBaseUrl } from '@/utils/internalApiBaseUrl';
-
-const normalizeTeamMembers = (value: unknown): Array<{ name: string; role: string }> => {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((member) => {
-      if (!member || typeof member !== 'object') return null;
-      const record = member as Record<string, unknown>;
-      const name = typeof record.name === 'string' ? record.name.trim() : '';
-      const role =
-        typeof record.role === 'string' && record.role.trim() ? record.role.trim() : 'Teammitglied';
-      if (!name) return null;
-      return { name, role };
-    })
-    .filter((member): member is { name: string; role: string } => Boolean(member));
-};
 
 const normalizeProjectLinks = (value: unknown): Array<{ title: string; url: string }> => {
   if (!Array.isArray(value)) return [];
@@ -58,7 +44,7 @@ const syncProjectRelations = async (
   instanceSlug: string,
   forwardedHeaders: { authorization?: string; cookie?: string },
   projectId: string,
-  teamMembers: Array<{ name: string; role: string }>,
+  teamMembers: ReturnType<typeof normalizeTeamMembers>,
   links: Array<{ title: string; url: string }>
 ) => {
   await clientDataService.withRequestHeaders(forwardedHeaders, () =>
@@ -68,6 +54,7 @@ const syncProjectRelations = async (
         await clientDataService.createTeamMember({
           name: member.name,
           role: member.role,
+          userIdentifier: member.userIdentifier,
           projectId,
         });
       }

@@ -337,3 +337,54 @@ html[data-color-mode='light']
     transition-duration: 0.01ms !important;
   }
 }
+.overview-setting {
+  display: grid;
+  gap: 8px;
+  padding: 20px;
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-panel);
+  color: var(--ds-text-strong);
+  font-size: 14px;
+}
+.overview-setting label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.overview-setting input[role='switch'] {
+  flex: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  width: 44px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--ds-bg-muted);
+  border: 1px solid var(--ds-border-strong);
+  cursor: pointer;
+}
+.overview-setting input[role='switch']::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ds-text-strong);
+}
+.overview-setting input[role='switch']:checked {
+  background: var(--ds-text-strong);
+}
+.overview-setting input[role='switch']:checked::before {
+  margin-left: auto;
+  background: var(--ds-text-inverse);
+}
+.overview-setting p {
+  color: var(--ds-text-muted);
+  max-width: 70ch;
+  line-height: 1.55;
+}
+.overview-setting [role='status']:empty {
+  display: none;
+}

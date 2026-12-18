@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { resolveSharePointSiteUrl } from '@/utils/sharepointEnv';
 import { getSharePointAuthHeaders, SharePointAuthContext } from '@/utils/spAuth';
 import { normalizeSharePointStrategy } from '@/utils/sharePointStrategy';
+import { isProfilePictureFile } from '@/utils/sharePointPhotos';
 import { getPrimaryCredentials } from '@/utils/userCredentials';
 import {
   getInstanceConfigBySlug,
@@ -322,7 +323,7 @@ export function isAllowedPath(path: string, method = 'GET', trustedInternal = fa
   // Allow userphoto handler for profile images
   if (/^\/_layouts\/15\/userphoto\.aspx/i.test(cleaned)) return true;
   // Allow direct profile picture library URLs returned by SharePoint user profiles
-  if (/\/User(?:%20| )Photos\/Profile(?:%20| )Pictures\//i.test(cleaned)) return true;
+  if (isProfilePictureFile(cleaned)) return method === 'GET' || method === 'HEAD';
   // Allow People Picker API used by admin user search
   if (
     /^\/_api\/SP\.UI\.ApplicationPages\.ClientPeoplePickerWebServiceInterface\.clientPeoplePickerSearchUser$/i.test(
@@ -487,7 +488,7 @@ const buildSharePointTargetUrl = (site: string, fullPath: string): string => {
         requestPath === encodedSitePath ||
         requestPath.startsWith(`${encodedSitePath}/`));
 
-    if (hasSitePrefix) {
+    if (hasSitePrefix || isProfilePictureFile(requestPath)) {
       return `${siteUrl.origin}${fullPath}`;
     }
   } catch {
@@ -1094,7 +1095,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       };
 
       const wantsBinaryRequest =
-        apiPath.startsWith('/_layouts/15/userphoto.aspx') ||
+        isProfilePictureFile(apiPath) ||
+        /^\/_layouts\/15\/userphoto\.aspx$/i.test(apiPath) ||
         /\/\$value(?:$|\?)/i.test(apiPath) ||
         /\/AttachmentFiles\//i.test(apiPath) ||
         /\/GetFileByServerRelativeUrl\(/i.test(apiPath) ||
@@ -1592,7 +1594,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // Forward client's Accept when possible to preserve expected payload shape (nometadata vs verbose)
     const clientAccept = req.headers['accept'];
     const wantsBinary =
-      apiPath.startsWith('/_layouts/15/userphoto.aspx') ||
+      isProfilePictureFile(apiPath) ||
+      /^\/_layouts\/15\/userphoto\.aspx$/i.test(apiPath) ||
       /\/\$value(?:$|\?)/i.test(apiPath) ||
       /\/AttachmentFiles\//i.test(apiPath) ||
       /\/GetFileByServerRelativeUrl\(/i.test(apiPath) ||

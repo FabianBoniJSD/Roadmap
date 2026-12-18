@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ADMIN_SESSION_CHANGED_EVENT, getAdminSessionState } from '../../utils/auth';
+import {
+  ADMIN_SESSION_CHANGED_EVENT,
+  getAdminSessionState,
+  refreshSessionOnFocus,
+} from '../../utils/auth';
 
 test('missing sessions are cached and stale metadata cannot trigger a refresh loop', async () => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -75,4 +79,34 @@ test('missing sessions are cached and stale metadata cannot trigger a refresh lo
     if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
     else delete (globalThis as { document?: unknown }).document;
   }
+});
+
+test('refocusing the overview rechecks a logout during a pending session request', async (t) => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { location: { search: '' } },
+  });
+  t.after(() => {
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else delete (globalThis as { window?: unknown }).window;
+  });
+
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const requests = t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response(null, { status: 403 })
+  );
+  requests.mock.mockImplementationOnce(() => pending);
+  const previous = getAdminSessionState(true);
+  const focused = refreshSessionOnFocus();
+  finish(Response.json({ authenticated: true, username: 'Old session' }));
+  assert.equal((await previous)?.authenticated, true);
+  assert.equal(await focused, null);
+  assert.equal(requests.mock.callCount(), 2);
+  assert.equal(await getAdminSessionState(), null);
 });

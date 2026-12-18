@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Category, Project, ProjectOrderByCategory } from '@/types';
 import { buildInstanceAwareUrl } from '@/utils/auth';
+import { INSTANCE_QUERY_PARAM } from '@/utils/instanceConfig';
 import { matchesProject, type RoadmapView } from '@/utils/roadmapView';
 import { projectsInYear } from '@/utils/roadmapTimeline';
 import { moveItem, projectGroups } from '@/utils/roadmapOrder';
@@ -12,6 +13,7 @@ interface Options {
   initialProjectOrderByCategory: ProjectOrderByCategory;
   view: RoadmapView;
   isAdmin: boolean;
+  instanceSlug: string;
 }
 
 export type SortItem =
@@ -23,6 +25,7 @@ export default function useRoadmapProjects({
   initialProjectOrderByCategory,
   view,
   isAdmin,
+  instanceSlug,
 }: Options) {
   const [categories, setCategories] = useState(initialCategories);
   const [order, setOrder] = useState(initialProjectOrderByCategory);
@@ -97,7 +100,10 @@ export default function useRoadmapProjects({
     setError(null);
     setSaving(true);
     try {
-      const response = await fetch(buildInstanceAwareUrl(endpoint), {
+      const url = instanceSlug
+        ? endpoint + '?' + INSTANCE_QUERY_PARAM + '=' + encodeURIComponent(instanceSlug)
+        : endpoint;
+      const response = await fetch(buildInstanceAwareUrl(url), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

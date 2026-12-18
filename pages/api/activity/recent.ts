@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireUserSession } from '@/utils/apiAuth';
 import { isReadSessionAllowedForInstance } from '@/utils/instanceAccessServer';
 import { getInstanceConfigFromRequest } from '@/utils/instanceConfig';
+import { activityWindow } from '@/utils/recentActivity';
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
@@ -48,7 +49,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     const events = await prisma.auditEvent.findMany({
-      where: { instanceSlug: instance.slug, visibility: 'instance' },
+      where: {
+        instanceSlug: instance.slug,
+        visibility: 'instance',
+        occurredAt: activityWindow(),
+      },
       orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
       take: readLimit(req.query.limit),
       select: {

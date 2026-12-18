@@ -1,6 +1,7 @@
 import type { Category, Project, ProjectOrderByCategory } from '@/types';
 import type { RoadmapInstanceConfig } from '@/types/roadmapInstance';
 import { clientDataService } from '@/utils/clientDataService';
+import { withProjectPhotos } from '@/utils/projectPhotos';
 import {
   getSampleCategories,
   getSampleProjects,
@@ -44,12 +45,13 @@ const loadRoadmapDataSnapshot = async (opts: {
   forwardedHeaders?: ForwardedRequestHeaders;
 }): Promise<RoadmapDataSnapshot> => {
   const { instance, forwardedHeaders } = opts;
-  const [projects, categories, projectOrderByCategory, appSettings] = isSampleDataInstance(instance)
+  const sample = isSampleDataInstance(instance);
+  const [projects, categories, projectOrderByCategory, appSettings] = sample
     ? [getSampleProjects(), getSampleCategories(), {}, []]
     : await clientDataService.withRequestHeaders(forwardedHeaders, () =>
         clientDataService.withInstance(instance.slug, () =>
           Promise.all([
-            clientDataService.getAllProjects(),
+            clientDataService.getAllProjects({ includePhotoIdentifiers: true }),
             clientDataService.getAllCategories(),
             clientDataService.getProjectOrderByCategory(),
             clientDataService.getAppSettings(),
@@ -62,8 +64,13 @@ const loadRoadmapDataSnapshot = async (opts: {
     forwardedHeaders,
   });
 
-  return {
-    projects: [...(Array.isArray(projects) ? projects : []), ...mirroredProjects],
+  const snapshot: RoadmapDataSnapshot = {
+    projects: [
+      ...(Array.isArray(projects) ? projects : []).map((project) =>
+        sample ? project : withProjectPhotos(project, instance.slug)
+      ),
+      ...mirroredProjects.map((project) => withProjectPhotos(project, instance.slug)),
+    ],
     categories: [...(Array.isArray(categories) ? categories : []), ...mirroredCategories],
     projectOrderByCategory:
       projectOrderByCategory && typeof projectOrderByCategory === 'object'
@@ -72,6 +79,9 @@ const loadRoadmapDataSnapshot = async (opts: {
     theme: appSettings.length > 0 ? buildThemeSettings(appSettings) : DEFAULT_THEME,
     generatedAt: new Date().toISOString(),
   };
+  // Next.js rejects undefined optional SharePoint fields in server props.
+  // Normalise once when populating the cache, using the same shape as the API.
+  return JSON.parse(JSON.stringify(snapshot)) as RoadmapDataSnapshot;
 };
 
 const refreshSnapshot = (opts: {
@@ -82,19 +92,20 @@ const refreshSnapshot = (opts: {
   const existing = snapshotInFlight.get(key);
   if (existing) return existing;
 
-  const request = loadRoadmapDataSnapshot(opts).then((value) => {
-    const now = Date.now();
-    snapshotCache.set(key, {
-      value,
-      freshUntil: now + FRESH_TTL_MS,
-      staleUntil: now + STALE_TTL_MS,
+  const request = loadRoadmapDataSnapshot(opts)
+    .then((value) => {
+      const now = Date.now();
+      snapshotCache.set(key, {
+        value,
+        freshUntil: now + FRESH_TTL_MS,
+        staleUntil: now + STALE_TTL_MS,
+      });
+      return value;
+    })
+    .finally(() => {
+      if (snapshotInFlight.get(key) === request) snapshotInFlight.delete(key);
     });
-    return value;
-  });
   snapshotInFlight.set(key, request);
-  void request.finally(() => {
-    if (snapshotInFlight.get(key) === request) snapshotInFlight.delete(key);
-  });
   return request;
 };
 

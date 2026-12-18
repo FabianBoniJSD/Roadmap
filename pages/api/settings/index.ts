@@ -51,7 +51,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'GET') {
     try {
       const settings = await clientDataService.withInstance(instance.slug, () =>
-        clientDataService.getAppSettings()
+        clientDataService.getAppSettings({ forceRefresh: true })
       );
       return res.status(200).json(settings);
     } catch {

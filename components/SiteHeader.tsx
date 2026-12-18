@@ -35,6 +35,7 @@ type SiteHeaderProps = {
   brandLabel?: string;
   authenticated?: boolean;
   initialIsAdmin?: boolean;
+  selectedInstanceSlug?: string;
 };
 
 const INSTANCE_CONTEXT_CHANGED_EVENT = 'roadmap-instance-changed';
@@ -67,6 +68,7 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
   brandLabel,
   authenticated,
   initialIsAdmin,
+  selectedInstanceSlug,
 }) => {
   const router = useRouter();
   const pathname = router.pathname || '';
@@ -133,10 +135,9 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
     };
   }, [router.asPath]);
 
-  const instanceSlug = querySlug || cookieSlug || '';
+  const instanceSlug = selectedInstanceSlug ?? (querySlug || cookieSlug || '');
   const maybeQuery = instanceSlug ? { [INSTANCE_QUERY_PARAM]: instanceSlug } : undefined;
-  const adminLinkSlug = querySlug || cookieSlug;
-  const hasAdminHref = Boolean(adminLinkSlug);
+  const hasAdminHref = Boolean(instanceSlug);
   const brandHref = maybeQuery ? { pathname: '/landing', query: maybeQuery } : '/landing';
 
   useEffect(() => {
@@ -234,7 +235,6 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
           {hasAdminHref &&
             showAdminLink &&
             navLink({ key: 'admin', href: '/admin', label: 'Adminbereich', icon: FiSettings })}
-          <ActivityIndicator inline />
           <div className="site-nav-separator" />
           {navLink({ key: 'help', href: '/help', label: 'Hilfe', icon: FiHelpCircle })}
           {navLink({ key: 'docs', href: '/docs', label: 'Dokumentation', icon: FiBookOpen })}
@@ -250,6 +250,13 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
           <FiArrowUpRight aria-hidden="true" />
         </Link>
       </div>
+      {showFeedbackLink && instanceSlug && (
+        <ActivityIndicator
+          key={instanceSlug}
+          instanceSlug={instanceSlug}
+          onOpen={() => setMobileOpen(false)}
+        />
+      )}
     </header>
   );
 };

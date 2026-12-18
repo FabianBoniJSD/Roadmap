@@ -1,4 +1,5 @@
 import type { Project } from '@/types';
+import { projectPeople } from './projectPhotos';
 
 export const scales = {
   quarters: 'Quartale',
@@ -135,7 +136,6 @@ export function monthSpan(project: Project, year: number) {
 export function projectSummary(projects: Project[], year: number) {
   const monthly = months.map(() => 0);
   const statuses = new Map<string, number>();
-  const people = new Set<string>();
   let total = 0;
   let measured = 0;
   for (const project of projects) {
@@ -148,19 +148,12 @@ export function projectSummary(projects: Project[], year: number) {
     statuses.set(status, (statuses.get(status) ?? 0) + 1);
     const { start, end } = monthSpan(project, year);
     for (let index = start - 1; index < end; index++) monthly[index]++;
-    const names = [
-      project.projektleitung,
-      ...(project.teamMembers ?? []).map((member) => member.name),
-    ];
-    for (const name of names) {
-      if (name?.trim()) people.add(name.trim().toLowerCase());
-    }
   }
   return {
     year,
     monthly,
     statuses,
-    people: people.size,
+    people: projectPeople(projects).length,
     measured,
     count: projects.length,
     average: measured ? Math.round((total / measured) * 10) / 10 : null,

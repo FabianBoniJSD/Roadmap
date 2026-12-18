@@ -3,7 +3,10 @@ import type { NextApiRequest } from 'next';
 import prisma from '@/lib/prisma';
 import type { AdminSessionPayload } from '@/utils/apiAuth';
 import { isDbSuperAdminSession } from '@/utils/superAdminAccessServer';
-import { isReadSessionAllowedForInstance } from '@/utils/instanceAccessServer';
+import {
+  isReadSessionAllowedForInstance,
+  resolveSessionDepartmentAcrossInstances,
+} from '@/utils/instanceAccessServer';
 import {
   getInstanceConfigFromRequest,
   mapInstanceRecord,
@@ -25,6 +28,37 @@ const getForwardedRequestHeaders = (req?: ApiRequestLike | null): ForwardedReque
     req && typeof req.headers?.authorization === 'string' ? req.headers.authorization : undefined,
   cookie: req && typeof req.headers?.cookie === 'string' ? req.headers.cookie : undefined,
 });
+
+/** Shared by the instance directory and the project overview. */
+export async function readableInstanceRecords(
+  session: AdminSessionPayload,
+  requestHeaders: ForwardedRequestHeaders
+): Promise<PrismaInstanceWithHosts[]> {
+  const records = await prisma.roadmapInstance.findMany({
+    include: { hosts: true },
+    orderBy: { displayName: 'asc' },
+  });
+  if (await isDbSuperAdminSession(session)) return records;
+
+  const resolvedDepartment = await resolveSessionDepartmentAcrossInstances({
+    session,
+    instanceSlugs: records.map((record) => record.slug),
+    requestHeaders,
+  });
+  const checks = await Promise.all(
+    records.map(({ slug }) =>
+      isReadSessionAllowedForInstance({
+        session,
+        instance: { slug },
+        requestHeaders,
+        knownSuperAdmin: false,
+        resolvedDepartment,
+        allowSharePointFallback: false,
+      }).catch(() => false)
+    )
+  );
+  return records.filter((_, index) => checks[index]);
+}
 
 /**
  * Resolves the best instance for a given request + admin session.

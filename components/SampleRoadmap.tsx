@@ -6,10 +6,20 @@ const projects = getSampleProjects();
 const categories = getSampleCategories();
 const order = {};
 
-export default function SampleRoadmap({ embedded = false }: { embedded?: boolean }) {
+export default function SampleRoadmap({
+  embedded = false,
+  overviewPicker,
+  instanceSlug,
+}: {
+  embedded?: boolean;
+  overviewPicker?: React.ReactNode;
+  instanceSlug?: string;
+}) {
   return (
     <Roadmap
       preview
+      overviewPicker={overviewPicker}
+      initialInstanceSlug={instanceSlug}
       embedded={embedded}
       initialProjects={projects}
       initialCategories={categories}

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/router';
-import { FiActivity } from 'react-icons/fi';
-import { INSTANCE_COOKIE_NAME, INSTANCE_QUERY_PARAM } from '@/utils/instanceConfig';
+import { useEffect, useRef, useState } from 'react';
+import { FiBell } from 'react-icons/fi';
+import { INSTANCE_QUERY_PARAM } from '@/utils/instanceConfig';
 import { prefixBasePath } from '@/utils/nextBasePath';
+import { RECENT_ACTIVITY_DAYS, isRecentActivity } from '@/utils/recentActivity';
 import styles from './ActivityIndicator.module.css';
 
 const POLL_INTERVAL_MS = 15_000;
@@ -99,21 +99,13 @@ const relativeTime = (isoDate: string, now: number): string => {
   return formatter.format(Math.round(hours / 24), 'day');
 };
 
-const getCookieInstance = (): string | null => {
-  if (typeof document === 'undefined') return null;
-  const match = document.cookie.match(
-    new RegExp(`(?:^|;\\s*)${INSTANCE_COOKIE_NAME}=([^;\\s]+)`, 'i')
-  );
-  if (!match?.[1]) return null;
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    return match[1];
-  }
-};
-
-const ActivityIndicator = ({ inline = false }: { inline?: boolean }) => {
-  const router = useRouter();
+const ActivityIndicator = ({
+  instanceSlug,
+  onOpen,
+}: {
+  instanceSlug: string;
+  onOpen: () => void;
+}) => {
   const [items, setItems] = useState<ActivityItem[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -121,35 +113,21 @@ const ActivityIndicator = ({ inline = false }: { inline?: boolean }) => {
   const [accessDenied, setAccessDenied] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const queryInstance = useMemo(() => {
-    const raw = router.query?.[INSTANCE_QUERY_PARAM];
-    return Array.isArray(raw) ? raw[0] : raw;
-  }, [router.query]);
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: Event) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [open]);
 
   useEffect(() => {
-    if (!router.isReady) return;
-
     const controller = new AbortController();
     let stopped = false;
     let authorized = true;
     let inFlight: Promise<void> | null = null;
     let lastRequestAt = 0;
-    const instanceSlug = queryInstance || getCookieInstance();
-
-    // Never keep activities from the previous tenant visible while the next
-    // instance is being resolved.
-    setItems([]);
-    setLoading(true);
-    setUnavailable(false);
-    setAccessDenied(false);
-
-    // Pages such as the sign-in screen do not have a roadmap context. Avoid a
-    // pointless 404 poll there and show the indicator only inside an instance.
-    if (!instanceSlug) {
-      setLoading(false);
-      setAccessDenied(true);
-      return () => controller.abort();
-    }
 
     const load = (): Promise<void> => {
       if (stopped || !authorized || document.visibilityState === 'hidden') {
@@ -169,7 +147,8 @@ const ActivityIndicator = ({ inline = false }: { inline?: boolean }) => {
         signal: controller.signal,
       })
         .then(async (response) => {
-          if (response.status === 401 || response.status === 403) {
+          if (stopped) return;
+          if ([401, 403, 404].includes(response.status)) {
             authorized = false;
             setItems([]);
             setUnavailable(false);
@@ -183,12 +162,17 @@ const ActivityIndicator = ({ inline = false }: { inline?: boolean }) => {
           const nextItems = Array.isArray(payload.items)
             ? payload.items.map(normalizeItem).filter((item): item is ActivityItem => Boolean(item))
             : [];
-          setItems(nextItems);
+          if (stopped) return;
+          setItems(
+            nextItems.filter((item) => item.instanceSlug === instanceSlug).slice(0, RECENT_LIMIT)
+          );
           setUnavailable(false);
           setLoading(false);
         })
         .catch((error: unknown) => {
+          if (stopped) return;
           if (error instanceof DOMException && error.name === 'AbortError') return;
+          setItems((current) => current.filter((item) => isRecentActivity(item.occurredAt)));
           setUnavailable(true);
           setLoading(false);
         })
@@ -217,7 +201,7 @@ const ActivityIndicator = ({ inline = false }: { inline?: boolean }) => {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [queryInstance, router.isReady]);
+  }, [instanceSlug]);
 
   const handleBlur = (event: React.FocusEvent<HTMLDivElement>) => {
     if (!event.relatedTarget || !rootRef.current?.contains(event.relatedTarget as Node)) {
@@ -235,40 +219,53 @@ const ActivityIndicator = ({ inline = false }: { inline?: boolean }) => {
   if (accessDenied) return null;
 
   const now = Date.now();
+  const recent = items.filter((item) => isRecentActivity(item.occurredAt, now));
   return (
-    <div
-      ref={rootRef}
-      className={inline ? styles.inline : styles.root}
-      onMouseEnter={inline ? undefined : () => setOpen(true)}
-      onMouseLeave={inline ? undefined : () => setOpen(false)}
-      onFocusCapture={inline ? undefined : () => setOpen(true)}
-      onBlurCapture={handleBlur}
-      onKeyDown={handleKeyDown}
-    >
+    <div ref={rootRef} className={styles.root} onBlurCapture={handleBlur} onKeyDown={handleKeyDown}>
+      <button
+        type="button"
+        className={'ds-nav-link ' + styles.trigger}
+        aria-label="Letzte Aktivitäten anzeigen"
+        aria-expanded={open}
+        aria-controls="recent-activity-panel"
+        onClick={() => {
+          if (!open) onOpen();
+          setOpen((current) => !current);
+        }}
+      >
+        <FiBell aria-hidden="true" />
+        <span className={styles.triggerText}>Aktivität</span>
+        {recent.length > 0 && <span className={styles.count}>{recent.length}</span>}
+      </button>
       <section
         id="recent-activity-panel"
         className={styles.panel}
         data-open={open}
         aria-label="Letzte Aktivitäten"
         aria-hidden={!open}
+        tabIndex={open ? 0 : -1}
       >
         <div className={styles.panelHeader}>
-          <strong>Letzte Aktivitäten</strong>
-          {!loading && !unavailable && <span>Live</span>}
+          <strong>Aktivitäten</strong>
+          <span>Letzte {RECENT_ACTIVITY_DAYS} Tage</span>
         </div>
 
         {loading ? (
           <p className={styles.empty}>Aktivitäten werden geladen …</p>
-        ) : unavailable && items.length === 0 ? (
+        ) : unavailable && recent.length === 0 ? (
           <p className={styles.empty}>Aktivitäten sind gerade nicht verfügbar.</p>
-        ) : items.length > 0 ? (
+        ) : recent.length > 0 ? (
           <ol className={styles.list}>
-            {items.map((item) => (
+            {recent.map((item) => (
               <li key={item.id} className={styles.item}>
                 <span className={styles.itemDot} aria-hidden="true" />
                 <span className={styles.itemBody}>
                   <span className={styles.itemText}>{activityText(item)}</span>
-                  <time dateTime={item.occurredAt} className={styles.itemTime}>
+                  <time
+                    title={new Date(item.occurredAt).toLocaleString('de-CH')}
+                    dateTime={item.occurredAt}
+                    className={styles.itemTime}
+                  >
                     {relativeTime(item.occurredAt, now)}
                   </time>
                 </span>
@@ -276,22 +273,11 @@ const ActivityIndicator = ({ inline = false }: { inline?: boolean }) => {
             ))}
           </ol>
         ) : (
-          <p className={styles.empty}>Noch keine Aktivitäten vorhanden.</p>
+          <p className={styles.empty}>
+            Keine Änderungen in den letzten {RECENT_ACTIVITY_DAYS} Tagen.
+          </p>
         )}
       </section>
-
-      <button
-        type="button"
-        className={inline ? 'ds-nav-link' : styles.trigger}
-        aria-label="Letzte Aktivitäten anzeigen"
-        aria-expanded={open}
-        aria-controls="recent-activity-panel"
-        onClick={() => setOpen((current) => !current)}
-      >
-        <FiActivity aria-hidden="true" />
-        <span className={inline ? undefined : styles.triggerText}>Aktivität</span>
-        {items.length > 0 ? <span className={styles.count}>{items.length}</span> : null}
-      </button>
     </div>
   );
 };

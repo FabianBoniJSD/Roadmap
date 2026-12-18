@@ -273,11 +273,14 @@ test('existing text field MaxLength is reconciled and verified', async () => {
     {
       withInstance: async (_slug: string, run: () => Promise<unknown>) => run(),
       requestDigest: async () => 'digest',
-      getListFieldNames: async () => new Set(['Role', 'ProjectId']),
-      getListFieldTypes: async () => ({ Role: 'Text', ProjectId: 'Text' }),
+      getListFieldNames: async () => new Set(['Role', 'ProjectId', 'UserIdentifier']),
+      getListFieldTypes: async () => ({ Role: 'Text', ProjectId: 'Text', UserIdentifier: 'Text' }),
       invalidateListSchemaCache: () => undefined,
       sharePointFetch: async (url: string, init?: RequestInit) => {
         if (url.endsWith('?$select=Id')) return jsonResponse({ Id: 'team-list-id' });
+        if (url.includes("getByInternalNameOrTitle('UserIdentifier')")) {
+          return jsonResponse(textField('UserIdentifier', 255));
+        }
         if (url.includes("getByInternalNameOrTitle('Role')")) {
           if (init?.method === 'POST') {
             mergeBody = JSON.parse(String(init.body || '{}')) as Record<string, unknown>;

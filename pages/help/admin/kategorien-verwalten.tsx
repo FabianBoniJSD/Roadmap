@@ -52,7 +52,7 @@ export default function KategorienVerwalten() {
                 ],
                 [
                   'Farbe',
-                  'Prüfe die Erkennbarkeit im hellen und im dunklen Modus. Hilfreich sind zusätzliche Unterschiede in Helligkeit und Symbolform.',
+                  'Die Farbe erscheint am Zeitbalken, beim Bereichsnamen und im Fortschrittsbalken der Kachel. Prüfe, ob die Bereiche in «Hell» und «Dunkel» gut unterscheidbar sind.',
                 ],
                 [
                   'Icon',

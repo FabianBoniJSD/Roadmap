@@ -1,3 +1,4 @@
+import { categoryAccentStyle } from '@/utils/categoryUtils';
 import { FiArrowUpRight, FiLink, FiUsers } from 'react-icons/fi';
 import type { Project } from '@/types';
 import { getRichTextPlainText } from '@/utils/richText';
@@ -45,10 +46,12 @@ export default function CompactProjectCard({
   const Heading = grouped ? 'h3' : 'h2';
   const description = getRichTextPlainText(project.description);
   return (
-    <article className="compact-project-card">
+    <article className="compact-project-card" style={categoryAccentStyle(categoryColor)}>
       <div className="tile-category">
-        <span className="category-dot" style={{ backgroundColor: categoryColor }} />
-        {categoryName}
+        <span className="tile-category-label">
+          <i className="category-dot" aria-hidden="true" />
+          {categoryName}
+        </span>
         <FiArrowUpRight aria-hidden="true" />
       </div>
       <Heading>

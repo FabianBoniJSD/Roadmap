@@ -16,9 +16,27 @@ export default function EinstellungenUndDesign() {
       title={topics.design.title}
       admin
       motif="pointer"
-      description="Passe den Titel und die Zeitmarkierung für eine Instanz an. Den Hell- oder Dunkelmodus wählt jede Person selbst."
+      description="Lege fest, welche Projekte die Übersicht zeigt. Passe Titel und Zeitmarkierung für deine Instanz an."
       actions={<ArticleAction href="/admin">Adminbereich öffnen</ArticleAction>}
       sections={[
+        {
+          id: 'vorschau-heading',
+          title: 'Beispieldaten in der Übersicht',
+          body: (
+            <>
+              <p>
+                Öffne im Adminbereich deiner Instanz «Einstellungen». Schalte «Beispieldaten in der
+                Projektübersicht anzeigen» ein, wenn du dort fünf Beispielprojekte zeigen möchtest.
+                Die Änderung wird sofort gespeichert.
+              </p>
+              <p>
+                Schalte die Vorschau wieder aus, damit angemeldete Personen in der Übersicht die
+                Projekte ihrer gewählten Roadmap sehen. Die Projekte in SharePoint bleiben
+                unverändert. Gäste sehen immer die Vorschau.
+              </p>
+            </>
+          ),
+        },
         {
           id: 'schluessel-heading',
           title: 'Titel und Akzentfarbe',
@@ -27,7 +45,7 @@ export default function EinstellungenUndDesign() {
               items={[
                 [
                   'siteTitle',
-                  'Der Titel steht über der Projektübersicht. Ein kurzer Name wie «Digitalisierungs-Roadmap» bleibt auch auf schmalen Bildschirmen gut lesbar.',
+                  'Der Titel steht über der geöffneten Roadmap. In der Projektübersicht wählst du die Instanz über ihren Anzeigenamen.',
                 ],
                 [
                   'gradientFrom',

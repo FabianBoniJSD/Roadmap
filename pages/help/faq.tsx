@@ -24,6 +24,22 @@ export default function FAQ() {
                   'Eine Instanz bündelt die Projekte eines Bereichs. Du siehst je nach Projekt den Zeitraum, Status, Fortschritt, die Phase, verantwortliche Personen, Meilensteine, Links und Anhänge. Die öffentliche Vorschau nutzt Beispieldaten.',
                 ],
                 [
+                  'Wie wechsle ich die Roadmap auf der Startseite?',
+                  'Nach der Anmeldung kannst du unter «Projektübersicht» den Namen der Roadmap anklicken. Wähle eine deiner freigegebenen Instanzen. Beim Wechsel werden Suche und Filter zurückgesetzt.',
+                ],
+                [
+                  'Warum sehe ich Beispielprojekte?',
+                  'Gäste sehen die öffentliche Vorschau. Nach der Anmeldung erscheint sie nur für eine entsprechend konfigurierte Instanz. Mit «Zur Roadmap» öffnest du die zugehörige Roadmap.',
+                ],
+                [
+                  'Was zeigt die Glocke?',
+                  'Die Glocke beim Konto zeigt bis zu acht Änderungen der aktuellen Instanz aus den letzten sieben Tagen. Auf dem Smartphone findest du sie oben neben dem Menü. Die Zahl gibt an, wie viele Einträge die Liste enthält.',
+                ],
+                [
+                  'Warum haben manche Personen nur Initialen?',
+                  'Die Roadmap zeigt ein Foto, wenn SharePoint die Person eindeutig zuordnen und das Bild bereitstellen kann. Bei mehreren gleichnamigen Personen oder einem fehlenden Foto erscheinen die Initialen.',
+                ],
+                [
                   'Warum sehe ich andere Projekte als mein Team?',
                   <>
                     Prüfe zuerst Instanz, Jahr und aktive Filter. Auch die Abteilung und einzelne

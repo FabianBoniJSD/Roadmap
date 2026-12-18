@@ -228,9 +228,9 @@
     gap: 4px;
     line-height: 1.25;
   }
-  .tiles :global(.tile-category) > span {
-    flex: none;
-    margin-right: 0;
+  .tiles :global(.tile-category-label) {
+    padding: 4px 6px;
+    gap: 5px;
   }
   .tiles :global(.tile-meta),
   .tiles :global(.tile-team) > span:not(:global(.project-people)) {

@@ -166,6 +166,12 @@ const mapMirroredProject = (
   sourceInstance: Pick<RoadmapInstanceConfig, 'slug' | 'displayName'>
 ): Project => ({
   ...project,
+  teamMembers: project.teamMembers?.map(({ name, role, projectId, id }) => ({
+    name,
+    role,
+    projectId,
+    id,
+  })),
   id: buildMirroredProjectId(sourceInstance.slug, project.id),
   sourceProjectId: project.id,
   category: buildMirrorCategoryId(sourceInstance.slug),

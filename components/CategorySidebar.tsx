@@ -1,3 +1,4 @@
+import { categoryAccentStyle } from '@/utils/categoryUtils';
 import { FiCheck, FiLayers } from 'react-icons/fi';
 import type { Category } from '@/types';
 import { getIconByName } from '@/utils/reactIcons';
@@ -42,6 +43,7 @@ export default function CategorySidebar({
             <button
               key={category.id}
               type="button"
+              style={categoryAccentStyle(category.color)}
               aria-pressed={checked}
               onClick={() => {
                 const next = toggleChoice(active, category.id);

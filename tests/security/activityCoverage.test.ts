@@ -61,7 +61,7 @@ test('the public activity feed is authenticated and isolated to one instance', (
   assert.match(source, /isReadSessionAllowedForInstance\(/);
   assert.match(
     source,
-    /where:\s*\{\s*instanceSlug:\s*instance\.slug,\s*visibility:\s*'instance'\s*\}/
+    /where:\s*\{\s*instanceSlug:\s*instance\.slug,\s*visibility:\s*'instance',\s*occurredAt:\s*activityWindow\(\),?\s*\}/
   );
   assert.match(source, /Cache-Control',\s*'private, no-store'/);
   assert.doesNotMatch(source, /actorKey:\s*true/);

@@ -13,7 +13,6 @@ import Head from 'next/head';
 import { prefixBasePath } from '@/utils/nextBasePath';
 import OrbitLauncher from '@/components/OrbitLauncher';
 import AiEndpointHealthBanner from '@/components/AiEndpointHealthBanner';
-import ActivityIndicator from '@/components/ActivityIndicator';
 
 function RoadmapApp({ Component, pageProps }: AppProps): JSX.Element {
   const router = useRouter();
@@ -127,12 +126,7 @@ function RoadmapApp({ Component, pageProps }: AppProps): JSX.Element {
         />
       </Head>
       <Component {...pageProps} />
-      {router.pathname === '/_error' && (
-        <>
-          <ActivityIndicator />
-          <OrbitLauncher />
-        </>
-      )}
+      {router.pathname === '/_error' && <OrbitLauncher />}
     </>
   );
 }

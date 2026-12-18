@@ -330,6 +330,15 @@ export async function getAdminSessionState(
   }
 }
 
+// A visit to another tab may have changed the HTTP-only session cookie while
+// the navigation was still checking the previous one. Recheck after it settles.
+export async function refreshSessionOnFocus(): Promise<AdminSessionState | null> {
+  if (adminSessionStateInFlight) {
+    await adminSessionStateInFlight.promise.catch(() => null);
+  }
+  return getAdminSessionState(true);
+}
+
 export async function hasValidUserSession(): Promise<boolean> {
   const state = await getAdminSessionState();
   return Boolean(state?.authenticated);

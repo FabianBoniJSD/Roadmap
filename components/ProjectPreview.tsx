@@ -4,7 +4,8 @@ import type { Project } from '@/types';
 import { getRichTextPlainText } from '@/utils/richText';
 import { formatProjectDate, phaseLabels, statusLabels } from '@/utils/roadmapTimeline';
 import { ProjectProgress } from './CompactProjectCard';
-import ProjectPeople, { projectPeople } from './ProjectPeople';
+import { projectPeople } from '@/utils/projectPhotos';
+import ProjectPeople from './ProjectPeople';
 import RoadmapDialog from './RoadmapDialog';
 
 export type HoveredProject = {
@@ -13,8 +14,16 @@ export type HoveredProject = {
   y: number;
 };
 
-function Summary({ project, preview = false }: { project: Project; preview?: boolean }) {
-  const people = projectPeople(project);
+function Summary({
+  project,
+  preview = false,
+  detailed = false,
+}: {
+  project: Project;
+  preview?: boolean;
+  detailed?: boolean;
+}) {
+  const people = projectPeople([project]);
   const description = getRichTextPlainText(project.description);
   return (
     <div className="preview-content">
@@ -46,24 +55,24 @@ function Summary({ project, preview = false }: { project: Project; preview?: boo
         <div>
           <strong>Team</strong>
           <div className="preview-team">
-            {preview && <ProjectPeople project={project} preview />}
+            <ProjectPeople project={project} preview={preview} />
             <p>
               {people
                 .map((p) =>
-                  preview && p.name === project.projektleitung ? p.name + ' (Leitung)' : p.name
+                  detailed && p.name === project.projektleitung ? p.name + ' (Leitung)' : p.name
                 )
                 .join(', ')}
             </p>
           </div>
         </div>
       )}
-      {preview && project.bisher && (
+      {detailed && project.bisher && (
         <div>
           <strong>Bisher erreicht</strong>
           <p>{getRichTextPlainText(project.bisher)}</p>
         </div>
       )}
-      {preview && project.zukunft && (
+      {detailed && project.zukunft && (
         <div>
           <strong>Nächste Schritte</strong>
           <p>{getRichTextPlainText(project.zukunft)}</p>
@@ -97,7 +106,15 @@ function Summary({ project, preview = false }: { project: Project; preview?: boo
   );
 }
 
-export function ProjectTooltip({ item, onClose }: { item: HoveredProject; onClose: () => void }) {
+export function ProjectTooltip({
+  item,
+  onClose,
+  preview,
+}: {
+  item: HoveredProject;
+  onClose: () => void;
+  preview: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = ref.current;
@@ -121,7 +138,7 @@ export function ProjectTooltip({ item, onClose }: { item: HoveredProject; onClos
   return (
     <div ref={ref} role="tooltip" id="project-tooltip" className="project-tooltip">
       <h3>{item.project.title}</h3>
-      <Summary project={item.project} />
+      <Summary project={item.project} preview={preview} />
     </div>
   );
 }
@@ -148,7 +165,7 @@ export function PreviewDialog({
         </>
       }
     >
-      <Summary project={project} preview />
+      <Summary project={project} preview detailed />
     </RoadmapDialog>
   );
 }

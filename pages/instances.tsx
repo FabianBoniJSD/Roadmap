@@ -6,7 +6,6 @@ import { useRouter } from 'next/router';
 import SignInPanel from '@/components/SignInPanel';
 import styles from '@/components/Access.module.css';
 import { FiArrowRight, FiLayers, FiMapPin, FiSettings } from 'react-icons/fi';
-import prisma from '@/lib/prisma';
 import JSDoITLoader from '@/components/JSDoITLoader';
 import SiteHeader from '@/components/SiteHeader';
 import {
@@ -15,11 +14,7 @@ import {
   getAdminSessionState,
 } from '@/utils/auth';
 import { extractAdminSessionFromHeaders } from '@/utils/apiAuth';
-import {
-  isReadSessionAllowedForInstance,
-  resolveSessionDepartmentAcrossInstances,
-} from '@/utils/instanceAccessServer';
-import { isDbSuperAdminSession } from '@/utils/superAdminAccessServer';
+import { readableInstanceRecords } from '@/utils/instanceSelection';
 
 const HTTP_URL_REGEX = /^https?:\/\//i;
 
@@ -473,60 +468,7 @@ export const getServerSideProps: GetServerSideProps<LandingPageProps> = async (c
     };
   }
 
-  const records = await prisma.roadmapInstance.findMany({
-    include: { hosts: true },
-    orderBy: { displayName: 'asc' },
-  });
-
-  if (await isDbSuperAdminSession(session)) {
-    const instances: LandingInstance[] = records.map((record) => {
-      const hosts = record.hosts.map((host) => host.host);
-      return {
-        slug: record.slug,
-        displayName: record.displayName,
-        department: record.department ?? null,
-        description: record.description ?? null,
-        sharePointUrl: (record.sharePointSiteUrlProd || record.sharePointSiteUrlDev).replace(
-          /\/$/,
-          ''
-        ),
-        strategy: record.sharePointStrategy || 'kerberos',
-        hosts,
-        frontendTarget: resolveFrontendTarget(record.settingsJson ?? null, hosts),
-        landingPage: record.landingPage ?? null,
-      };
-    });
-
-    return {
-      props: { instances },
-    };
-  }
-
-  const resolvedDepartment = await resolveSessionDepartmentAcrossInstances({
-    session,
-    instanceSlugs: records.map((record) => record.slug),
-    requestHeaders: forwardedHeaders,
-  });
-
-  const checks = await Promise.all(
-    records.map(async (r) => {
-      try {
-        const allowed = await isReadSessionAllowedForInstance({
-          session,
-          instance: { slug: r.slug },
-          requestHeaders: forwardedHeaders,
-          knownSuperAdmin: false,
-          resolvedDepartment,
-          allowSharePointFallback: false,
-        });
-        return { record: r, allowed };
-      } catch {
-        return { record: r, allowed: false };
-      }
-    })
-  );
-
-  const filtered = checks.filter((c) => c.allowed).map((c) => c.record);
+  const filtered = await readableInstanceRecords(session, forwardedHeaders);
 
   const instances: LandingInstance[] = filtered.map((record) => {
     const hosts = record.hosts.map((host) => host.host);

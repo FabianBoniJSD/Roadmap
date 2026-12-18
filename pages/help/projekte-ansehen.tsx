@@ -28,8 +28,10 @@ export default function ProjekteAnsehen() {
                   [
                     'Instanz und Jahr wählen',
                     <>
-                      Öffne in der <HelpLink href="/instances">Instanzübersicht</HelpLink> die
-                      Roadmap deines Bereichs. Über die Pfeile beim Kalender wechselst du das Jahr.
+                      Wähle unter «Projektübersicht» deine Roadmap. Die Auswahl bleibt in diesem
+                      Browser gespeichert. Über die{' '}
+                      <HelpLink href="/instances">Instanzübersicht</HelpLink> kommst du zur
+                      Anmeldung und zur Liste deiner Freigaben.
                     </>,
                   ],
                   [
@@ -58,15 +60,15 @@ export default function ProjekteAnsehen() {
               items={[
                 [
                   'Zeitstrahl',
-                  'Die Balken zeigen den Projektzeitraum, die Prozentzahlen den Fortschritt. Wähle Quartale, Monate, Wochen oder Jahre. Der kleine Strich unter dem Zeitraum markiert das aktuelle Datum.',
+                  'Die Balken zeigen den Projektzeitraum, die Prozentzahlen den Fortschritt. Die Farbe am Balken gehört zum Bereich neben dem Projekt. Mit den Pfeilen beim Kalender wechselst du das Jahr.',
                 ],
                 [
                   'Kacheln',
-                  'Über die vier Quadrate wechselst du zu den Kacheln. Deine Auswahl bleibt erhalten. Vergleiche Beschreibungen, Status, Laufzeiten, Links und Teams.',
+                  'Über die vier Quadrate wechselst du zu den Kacheln. Der farbige Name über dem Projekttitel zeigt den Bereich. Deine Auswahl bleibt erhalten.',
                 ],
                 [
                   'Projektdetails',
-                  'Öffne ein Projekt, um Meilensteine, Zuständigkeiten, Dokumente und weitere Angaben zu sehen. «Zur Roadmap» führt zur gleichen Auswahl zurück. In der Vorschau schliesst du das Fenster mit Escape.',
+                  'Öffne ein Projekt, um Meilensteine, Zuständigkeiten und Dokumente zu sehen. Der Pfeil links über dem Projekttitel führt zur gleichen Auswahl zurück. In der Vorschau schliesst du das Fenster mit Escape.',
                 ],
               ]}
             />

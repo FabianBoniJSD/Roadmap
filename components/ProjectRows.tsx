@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, type DragEvent } from 'react';
 import clsx from 'clsx';
 import { FaGripVertical } from 'react-icons/fa';
-import { UNCATEGORIZED_ID } from '@/utils/categoryUtils';
+import { UNCATEGORIZED_ID, categoryAccentStyle } from '@/utils/categoryUtils';
 import type { ProjectGroup } from '@/utils/roadmapOrder';
 import { timelinePosition, projectProgress, type TimelineScale } from '@/utils/roadmapTimeline';
 import type { SortItem } from './useRoadmapProjects';
@@ -182,6 +182,7 @@ export default function ProjectRows({
         return (
           <div
             key={category.id}
+            style={categoryAccentStyle(category.color)}
             className={clsx('plan-group', {
               'has-heading': groupHeading,
               'is-dragged': drag?.kind === 'category' && drag.id === category.id,
@@ -192,8 +193,8 @@ export default function ProjectRows({
             {groupHeading && (
               <h2 className="plan-group-title">
                 {categoryGrip}
-                <span className="category-dot" style={{ backgroundColor: category.color }} />
-                {category.name} <small>{projects.length}</small>
+                <span className="category-dot" aria-hidden="true" />
+                <span>{category.name}</span> <small>{projects.length}</small>
               </h2>
             )}
             <div className={timeline ? 'plan-lanes' : 'project-tiles'}>
@@ -244,11 +245,8 @@ export default function ProjectRows({
                           >
                             <strong>{project.title}</strong>
                             {!groupHeading && (
-                              <span>
-                                <i
-                                  className="category-dot"
-                                  style={{ backgroundColor: category.color }}
-                                />
+                              <span title={category.name}>
+                                <i className="category-dot" aria-hidden="true" />
                                 {category.name}
                               </span>
                             )}
@@ -295,7 +293,7 @@ export default function ProjectRows({
           </div>
         );
       })}
-      {hovered && !drag && <ProjectTooltip item={hovered} onClose={clearHover} />}
+      {hovered && !drag && <ProjectTooltip item={hovered} preview={preview} onClose={clearHover} />}
       {request && <MoveDialog request={request} onMove={onMove} onClose={() => setRequest(null)} />}
     </>
   );

@@ -22,6 +22,8 @@ import {
 } from '@/utils/sharePointPeoplePicker';
 import { buildGlobalSharePointPeoplePickerProxyUrl } from '@/utils/sharePointPeoplePickerSource';
 import { extractSharePointDigest } from '@/utils/sharePointOData';
+import { explicitAccount, normalizePersonName, uniquePhotoAccount } from '@/utils/projectPhotos';
+import { sharePointPicturePath } from '@/utils/sharePointPhotos';
 
 type NodeRequireFn = typeof require;
 type AsyncLocalStorageCtor = new <T>() => AsyncLocalStorage<T>;
@@ -336,111 +338,6 @@ class ClientDataService {
       /* ignore */
     }
     return null;
-  }
-
-  private withInstanceQuery(url: string, slug: string | null): string {
-    if (!slug || url.includes(`${INSTANCE_QUERY_PARAM}=`)) return url;
-    return url.includes('?')
-      ? `${url}&${INSTANCE_QUERY_PARAM}=${encodeURIComponent(slug)}`
-      : `${url}?${INSTANCE_QUERY_PARAM}=${encodeURIComponent(slug)}`;
-  }
-
-  private buildPublicSharePointProxyUrl(path: string): string {
-    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-    const proxyPath = `${prefixBasePath('/api/sharepoint')}${normalizedPath}`;
-    return this.withInstanceQuery(proxyPath, this.getEffectiveInstanceSlug());
-  }
-
-  private buildPublicUserPhotoUrl(params: {
-    accountName?: string | null;
-    path?: string | null;
-  }): string {
-    const query = new URLSearchParams();
-    if (typeof params.accountName === 'string' && params.accountName.trim()) {
-      query.set('accountname', params.accountName.trim());
-      query.set('size', 'L');
-    }
-    if (typeof params.path === 'string' && params.path.trim()) {
-      query.set('path', params.path.trim());
-    }
-    const photoPath = `${prefixBasePath('/api/user-photo')}${query.toString() ? `?${query.toString()}` : ''}`;
-    return this.withInstanceQuery(photoPath, this.getEffectiveInstanceSlug());
-  }
-
-  private extractProxyablePicturePath(pictureUrl?: string | null): string | null {
-    if (!pictureUrl) return null;
-    if (pictureUrl) {
-      try {
-        const parsed = new URL(pictureUrl, 'http://placeholder.local');
-        const decodedPathname = decodeURIComponent(parsed.pathname || '');
-        const isUserPhotoHandler = /\/_layouts\/15\/userphoto\.aspx$/i.test(parsed.pathname);
-        const isProfilePictureLibrary = /\/User Photos\/Profile Pictures\//i.test(decodedPathname);
-        if (!isUserPhotoHandler && !isProfilePictureLibrary) {
-          return null;
-        }
-        return `${parsed.pathname}${parsed.search}`;
-      } catch {
-        /* ignore malformed picture urls */
-      }
-    }
-
-    return null;
-  }
-
-  private buildUserPhotoProxyUrl(
-    userNameOrEmail: string,
-    pictureUrl?: string | null,
-    accountName?: string | null
-  ): string {
-    const proxyablePicturePath = this.extractProxyablePicturePath(pictureUrl);
-    if (proxyablePicturePath) {
-      return this.buildPublicUserPhotoUrl({ path: proxyablePicturePath });
-    }
-
-    const effectiveAccountName =
-      typeof accountName === 'string' && accountName.trim() ? accountName.trim() : userNameOrEmail;
-
-    return this.buildPublicUserPhotoUrl({ accountName: effectiveAccountName });
-  }
-
-  private buildUserPhotoAccountCandidates(userNameOrEmail: string): string[] {
-    const rawIdentifier = String(userNameOrEmail || '').trim();
-    if (!rawIdentifier) return [];
-
-    const onPremDomainRaw =
-      typeof process.env.SP_ONPREM_DOMAIN === 'string' ? process.env.SP_ONPREM_DOMAIN : '';
-    const onPremDomain = onPremDomainRaw.trim();
-    const candidates: string[] = [];
-    const pushCandidate = (candidate?: string | null) => {
-      const trimmed = String(candidate || '').trim();
-      if (!trimmed || candidates.includes(trimmed)) return;
-      candidates.push(trimmed);
-    };
-
-    if (rawIdentifier.includes('@')) {
-      const localPart = rawIdentifier.split('@')[0]?.trim() || '';
-      if (onPremDomain && localPart) {
-        pushCandidate(`i:0#.w|${onPremDomain}\\${localPart}`);
-        pushCandidate(`${onPremDomain}\\${localPart}`);
-      }
-      pushCandidate(`i:0#.f|membership|${rawIdentifier}`);
-      pushCandidate(rawIdentifier);
-      return candidates;
-    }
-
-    if (rawIdentifier.includes('\\')) {
-      pushCandidate(`i:0#.w|${rawIdentifier}`);
-      pushCandidate(rawIdentifier);
-      return candidates;
-    }
-
-    if (onPremDomain) {
-      pushCandidate(`i:0#.w|${onPremDomain}\\${rawIdentifier}`);
-      pushCandidate(`${onPremDomain}\\${rawIdentifier}`);
-    }
-    pushCandidate(`i:0#.w|${rawIdentifier}`);
-    pushCandidate(rawIdentifier);
-    return candidates;
   }
 
   private extractUserProfilePropertyValue(raw: unknown, propertyKey: string): string | null {
@@ -1009,7 +906,7 @@ class ClientDataService {
   }
 
   // PROJECT OPERATIONS
-  async getAllProjects(): Promise<Project[]> {
+  async getAllProjects({ includePhotoIdentifiers = false } = {}): Promise<Project[]> {
     const candidateFields = [
       'Title',
       'ProjectType',
@@ -1466,7 +1363,7 @@ class ClientDataService {
     try {
       const [allLinks, allTeam] = await Promise.all([
         this.fetchAllProjectLinks(),
-        this.fetchAllTeamMembers(),
+        this.fetchTeamMembers(undefined, includePhotoIdentifiers),
       ]);
       const linksByProject: Record<string, ProjectLink[]> = {};
       allLinks.forEach((l) => {
@@ -1481,7 +1378,7 @@ class ClientDataService {
       for (const p of projects) {
         p.links = linksByProject[p.id] || [];
         p.teamMembers = (teamByProject[p.id] || []).filter(
-          (tm) => tm.name && tm.name !== p.projektleitung
+          (tm) => tm.name && (includePhotoIdentifiers || tm.name !== p.projektleitung)
         );
       }
     } catch (aggErr) {
@@ -1746,16 +1643,6 @@ class ClientDataService {
     if (!project.endDate)
       project.endDate = derive(project.endQuarter || project.startQuarter || 'Q1', true);
 
-    // Attempt to resolve project lead image
-    if (project.projektleitung) {
-      const parts = project.projektleitung.split(' ').filter(Boolean);
-      if (parts.length >= 2) {
-        const mail = `${parts[0].toLowerCase()}.${parts[1].toLowerCase()}@jsd.bs.ch`;
-        try {
-          project.projektleitungImageUrl = await this.getUserProfilePictureUrl(mail);
-        } catch {}
-      }
-    }
     return project;
   }
 
@@ -2444,24 +2331,47 @@ class ClientDataService {
       return [];
     }
   }
-  private async fetchAllTeamMembers(): Promise<TeamMember[]> {
+  // Older SharePoint lists only have the display name. They keep working
+  // without a schema update. Omit the login from public exports and mirrors.
+  private async fetchTeamMembers(
+    projectId: string | undefined,
+    includePhotoIdentifiers: boolean
+  ): Promise<TeamMember[]> {
     try {
-      const webUrl = this.getWebUrl();
-      const resolvedMembers = await this.resolveListTitle(SP_LISTS.TEAM_MEMBERS, [
-        'Roadmap Team Members',
-      ]);
-      const endpoint = `${webUrl}/_api/web/lists/getByTitle('${resolvedMembers}')/items?$select=Id,Title,Role,ProjectId&$top=5000`;
+      const list = await this.resolveListTitle(
+        SP_LISTS.TEAM_MEMBERS,
+        SP_LIST_VARIANTS[SP_LISTS.TEAM_MEMBERS] || ['Roadmap Team Members']
+      );
+      const withLogin =
+        includePhotoIdentifiers && (await this.getListFieldTypes(list)).UserIdentifier === 'Text';
+      const params = new URLSearchParams({
+        $select: 'Id,Title,Role,ProjectId' + (withLogin ? ',UserIdentifier' : ''),
+      });
+      if (projectId !== undefined)
+        params.set('$filter', "ProjectId eq '" + escapeODataStringLiteral(projectId) + "'");
+      else params.set('$top', '5000');
+
+      const endpoint =
+        this.getWebUrl() +
+        "/_api/web/lists/getByTitle('" +
+        escapeODataStringLiteral(list) +
+        "')/items?" +
+        params;
       const response = await this.spFetch(endpoint, {
         headers: { Accept: 'application/json;odata=nometadata' },
+        credentials: 'same-origin',
       });
       if (!response.ok) return [];
       const data = await response.json();
-      const items = data.value || [];
-      return items.map((i: any) => ({
-        id: i.Id.toString(),
-        name: i.Title,
-        role: i.Role,
-        projectId: i.ProjectId,
+      const items = data.value || data.d?.results || [];
+      return items.map((item: any) => ({
+        id: item.Id?.toString() || '',
+        name: item.Title || '',
+        role: item.Role || 'Teammitglied',
+        projectId: item.ProjectId || projectId || '',
+        ...(withLogin && typeof item.UserIdentifier === 'string' && item.UserIdentifier.trim()
+          ? { userIdentifier: item.UserIdentifier.trim() }
+          : {}),
       }));
     } catch {
       return [];
@@ -2879,131 +2789,50 @@ class ClientDataService {
   }
 
   // TEAM MEMBERS OPERATIONS
-  // Get user profile picture URL from SharePoint
-  async getUserProfilePictureUrl(userNameOrEmail: string): Promise<string | null> {
-    const accountCandidates = this.buildUserPhotoAccountCandidates(userNameOrEmail);
-    const fallbackPictureUrl = this.buildUserPhotoProxyUrl(
-      userNameOrEmail,
-      undefined,
-      accountCandidates[0] || userNameOrEmail
-    );
+  // The project lists store free-text names. Only use an exact, unique
+  // directory match unless a real account is already supplied.
+  async resolvePhotoTarget(
+    person: string
+  ): Promise<{ accountName: string; path: string | null } | null> {
+    const name = normalizePersonName(person);
+    const login = explicitAccount(person) || uniquePhotoAccount(name, await this.searchUsers(name));
+    if (!login) return null;
 
-    try {
-      const webUrl = this.getWebUrl();
-      const orderedCandidates = [...accountCandidates];
-
-      if (userNameOrEmail.includes('@')) {
-        const resolvedLoginName = await this.resolveSiteUserLoginNameByEmail(userNameOrEmail);
-        if (resolvedLoginName && !orderedCandidates.includes(resolvedLoginName)) {
-          orderedCandidates.unshift(resolvedLoginName);
-        }
-      }
-
-      let preferredFallbackPictureUrl = fallbackPictureUrl;
-
-      for (const accountName of orderedCandidates.length ? orderedCandidates : [userNameOrEmail]) {
-        const fallbackPictureUrlForAccount = this.buildUserPhotoProxyUrl(
-          userNameOrEmail,
-          undefined,
-          accountName
-        );
-
-        const encodedAccount = encodeURIComponent(`'${accountName}'`);
-        const endpoint = `${webUrl}/_api/SP.UserProfiles.PeopleManager/GetPropertiesFor(accountName=@v)?@v=${encodedAccount}`;
-
-        const response = await this.spFetch(endpoint, {
-          method: 'GET',
-          headers: {
-            Accept: 'application/json;odata=verbose',
-          },
+    const isMail = login.includes('@') && !login.includes('|');
+    const siteLogin = isMail ? await this.resolveSiteUserLoginNameByEmail(login) : null;
+    const accounts = new Set([
+      ...(siteLogin ? [siteLogin] : []),
+      ...(!login.includes('|') && login.includes('\\') ? ['i:0#.w|' + login] : []),
+      ...(isMail ? ['i:0#.f|membership|' + login] : []),
+      login,
+    ]);
+    let fallback = siteLogin || login;
+    for (const account of accounts) {
+      const encoded = encodeURIComponent("'" + escapeODataStringLiteral(account) + "'");
+      const url =
+        this.getWebUrl() +
+        '/_api/SP.UserProfiles.PeopleManager/GetPropertiesFor(accountName=@v)?@v=' +
+        encoded;
+      try {
+        const response = await this.spFetch(url, {
+          headers: { Accept: 'application/json;odata=verbose' },
           credentials: 'same-origin',
         });
-
-        if (!response.ok) {
-          continue;
-        }
-
-        preferredFallbackPictureUrl = fallbackPictureUrlForAccount;
-        const userData = await response.json();
-        const resolvedAccountName = this.extractResolvedUserAccountName(userData) || accountName;
-        const pictureUrl = this.extractResolvedUserPictureUrl(userData);
-
-        preferredFallbackPictureUrl = this.buildUserPhotoProxyUrl(
-          userNameOrEmail,
-          undefined,
-          resolvedAccountName
-        );
-
-        if (pictureUrl) {
-          return this.buildUserPhotoProxyUrl(userNameOrEmail, pictureUrl, resolvedAccountName);
-        }
+        if (!response.ok) continue;
+        const profile = await response.json();
+        const accountName = this.extractResolvedUserAccountName(profile) || account;
+        const path = sharePointPicturePath(this.extractResolvedUserPictureUrl(profile));
+        if (path) return { path, accountName };
+        fallback = accountName;
+      } catch {
+        // The photo handler can still work if profile properties are restricted.
       }
-
-      return preferredFallbackPictureUrl;
-    } catch (error) {
-      console.warn(`Error getting profile picture for ${userNameOrEmail}:`, error);
-      return fallbackPictureUrl;
     }
+    return { accountName: fallback, path: null };
   }
 
   async getTeamMembersForProject(projectId: string): Promise<TeamMember[]> {
-    try {
-      const webUrl = this.getWebUrl();
-      const resolvedMembers = await this.resolveListTitle(
-        SP_LISTS.TEAM_MEMBERS,
-        SP_LIST_VARIANTS[SP_LISTS.TEAM_MEMBERS] || ['Roadmap Team Members']
-      );
-      const endpoint = `${webUrl}/_api/web/lists/getByTitle('${resolvedMembers}')/items?$filter=ProjectId eq '${projectId}'&$select=Id,Title,Role,ProjectId`;
-
-      const response = await this.spFetch(endpoint, {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json;odata=nometadata',
-        },
-        credentials: 'same-origin',
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to fetch team members: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      const items = data.value || [];
-
-      // Create team members with basic info
-      const teamMembers = items.map((item: any) => ({
-        id: item.Id?.toString() || '',
-        name: item.Title || '',
-        role: item.Role || 'Teammitglied',
-        projectId: item.ProjectId || projectId,
-        // Store the username or email for profile lookup
-        userIdentifier: item.Title || '',
-        imageUrl: null,
-      }));
-
-      // Fetch profile pictures for each team member
-      await Promise.all(
-        teamMembers.map(async (member: TeamMember) => {
-          if (member.userIdentifier) {
-            // Check if the name contains a space (indicating first and last name)
-            const mailParts = member.userIdentifier.split(' ');
-            if (mailParts.length >= 2 && mailParts[0] && mailParts[1]) {
-              const mail =
-                mailParts[0].toLowerCase() + '.' + mailParts[1].toLowerCase() + '@jsd.bs.ch';
-              if (mail) {
-                // Try to get profile picture using their identifier
-                member.imageUrl = await this.getUserProfilePictureUrl(mail);
-              }
-            }
-          }
-        })
-      );
-
-      return teamMembers;
-    } catch (error) {
-      console.error(`Error fetching team members for project ${projectId}:`, error);
-      return [];
-    }
+    return this.fetchTeamMembers(projectId, true);
   }
 
   async deleteTeamMembersForProject(projectId: string): Promise<void> {
@@ -3021,6 +2850,7 @@ class ClientDataService {
 
   async createTeamMember(teamMemberData: {
     name: string;
+    userIdentifier?: string;
     role: string;
     projectId: string;
   }): Promise<TeamMember> {
@@ -3030,6 +2860,11 @@ class ClientDataService {
         SP_LISTS.TEAM_MEMBERS,
         SP_LIST_VARIANTS[SP_LISTS.TEAM_MEMBERS] || ['Roadmap Team Members']
       );
+      const identifier =
+        teamMemberData.userIdentifier &&
+        (await this.getListFieldTypes(resolvedMembers)).UserIdentifier === 'Text'
+          ? teamMemberData.userIdentifier
+          : null;
       const endpoint = `${webUrl}/_api/web/lists/getByTitle('${resolvedMembers}')/items`;
 
       // Get request digest for write operations
@@ -3048,6 +2883,7 @@ class ClientDataService {
         body: JSON.stringify({
           __metadata: { type: itemType },
           Title: teamMemberData.name,
+          ...(identifier ? { UserIdentifier: identifier } : {}),
           Role: teamMemberData.role,
           ProjectId: teamMemberData.projectId,
         }),
@@ -3063,6 +2899,7 @@ class ClientDataService {
       return {
         id: String(d2?.Id ?? d2?.ID ?? d2?.id),
         name: teamMemberData.name,
+        ...(identifier ? { userIdentifier: identifier } : {}),
         role: teamMemberData.role,
         projectId: teamMemberData.projectId,
       };
@@ -3141,11 +2978,15 @@ class ClientDataService {
         throw new Error(`Failed to create setting: ${response.statusText}`);
       }
 
-      const newItem = await response.json();
-
+      const responseBody = await response.json();
+      const newItem = responseBody?.d ?? responseBody;
+      const id = newItem?.Id ?? newItem?.ID ?? newItem?.id;
       this.clearAppSettingsCache();
+      if (id == null || !String(id).trim()) {
+        throw new Error('SharePoint did not return the new setting ID');
+      }
       return {
-        id: newItem.Id.toString(),
+        id: String(id),
         key: settingData.key,
         value: settingData.value,
         description: settingData.description,
@@ -3156,10 +2997,10 @@ class ClientDataService {
     }
   }
 
-  async getAppSettings(): Promise<AppSettings[]> {
+  async getAppSettings({ forceRefresh = false } = {}): Promise<AppSettings[]> {
     const cacheKey = this.getInstanceCacheKey('app-settings');
     const cached = this.appSettingsCache[cacheKey];
-    if (cached && cached.expiresAt > Date.now()) return cached.values;
+    if (!forceRefresh && cached && cached.expiresAt > Date.now()) return cached.values;
     const existing = this.appSettingsInFlight[cacheKey];
     if (existing) return existing;
 
@@ -3186,6 +3027,8 @@ class ClientDataService {
     this.appSettingsInFlight[cacheKey] = request;
     try {
       const values = await request;
+      // A write can invalidate a pending read while SharePoint is responding.
+      if (this.appSettingsInFlight[cacheKey] !== request) return values;
       this.appSettingsCache[cacheKey] = {
         values,
         expiresAt:
@@ -3203,8 +3046,11 @@ class ClientDataService {
     }
   }
 
-  async getSettingByKey(key: string): Promise<AppSettings | null> {
-    const settings = await this.getAppSettings();
+  async getSettingByKey(
+    key: string,
+    options?: { forceRefresh?: boolean }
+  ): Promise<AppSettings | null> {
+    const settings = await this.getAppSettings(options);
     return settings.find((setting) => setting.key === key) || null;
   }
 
@@ -4227,15 +4073,7 @@ class ClientDataService {
 
       // Map user data to TeamMember format
       const peoplePickerUsers = (clientPeoplePickerData || []).map((item: any) => {
-        // Extract display name - usually in format "Lastname, Firstname"
-        let displayName = item.DisplayText || '';
-
-        // If name is in "Lastname, Firstname" format, reformat to "Firstname Lastname"
-        if (displayName.includes(',')) {
-          const parts = displayName.split(',').map((part: string) => part.trim());
-          displayName = `${parts[1]} ${parts[0]}`;
-        }
-
+        const displayName = normalizePersonName(String(item.DisplayText || ''));
         return {
           id: item.Key || item.EntityData?.SPUserID || `user-${Date.now()}`,
           name: displayName,
