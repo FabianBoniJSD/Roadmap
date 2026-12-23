@@ -15,8 +15,7 @@ import JSDoITLoader from '@/components/JSDoITLoader';
 import RichTextContent from '@/components/RichTextContent';
 import SiteHeader from '@/components/SiteHeader';
 import type { Project } from '@/types';
-import { Portrait } from '@/components/ProjectPeople';
-import { projectPeople } from '@/utils/projectPhotos';
+import ProjectTeam from '@/components/ProjectTeam';
 import { ProjectProgress } from '@/components/CompactProjectCard';
 import ProjectBriefButton from '@/components/ProjectBriefButton';
 import { formatProjectDate, statusLabels, phaseLabels } from '@/utils/roadmapTimeline';
@@ -259,7 +258,6 @@ const ProjectDetailPage: FC<{ accessDenied?: boolean }> = ({ accessDenied }) => 
   const projectFields = sanitizeProjectFields(project.ProjectFields);
   const title = project.title || 'Unbenanntes Projekt';
   const phase = normalizePhase(project.projektphase);
-  const people = projectPeople([project]);
 
   return (
     <PageShell title={title}>
@@ -389,21 +387,11 @@ const ProjectDetailPage: FC<{ accessDenied?: boolean }> = ({ accessDenied }) => 
           </section>
           <div className={styles.card}>
             <InfoCard title="Team">
-              {people.length ? (
-                <ul className={styles.team}>
-                  {people.map((person, index) => (
-                    <li key={person.name + person.imageUrl + index}>
-                      <Portrait person={{ ...person, name: person.name || 'Teammitglied' }} />
-                      <span>
-                        {person.name || 'Teammitglied'}
-                        <small>{person.role || 'Team'}</small>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>Keine Teammitglieder eingetragen.</p>
-              )}
+              <ProjectTeam
+                key={instanceSlug + ':' + project.id}
+                project={project}
+                instanceSlug={instanceSlug}
+              />
             </InfoCard>
             <InfoCard title="Projektfelder">
               {projectFields.length ? (

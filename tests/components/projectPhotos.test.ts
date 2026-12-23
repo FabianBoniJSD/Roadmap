@@ -65,6 +65,31 @@ test('real profile URLs stay local, honour a stored login and target the viewing
   );
 });
 
+test('every team member gets an independent lookup even when only the lead has a photo URL', () => {
+  const [project] = getSampleProjects();
+  const people = projectPeople([
+    {
+      ...project,
+      photoInstanceSlug: 'beta',
+      projektleitung: 'Mia Müller',
+      projektleitungImageUrl: '/api/user-photo?person=Mia&roadmapInstance=beta',
+      teamMembers: [
+        { name: 'Jan Muster', role: 'Team', userIdentifier: 'ORG\\jan' },
+        { name: 'Nora Beispiel', role: 'Team', userIdentifier: 'nora@example.org' },
+        { name: 'Anna Demo', role: 'Team' },
+        { name: 'TBD', role: 'Team' },
+      ],
+    },
+  ]);
+  const lookups = people.map((person) => {
+    if (!person.imageUrl) return null;
+    const url = new URL(person.imageUrl, 'https://example.org');
+    assert.equal(url.searchParams.get('roadmapInstance'), 'beta');
+    return url.searchParams.get('person');
+  });
+  assert.deepEqual(lookups, ['Mia', 'ORG\\jan', 'nora@example.org', 'Anna Demo', null]);
+});
+
 test('a lead listed on a team counts once and namesakes keep separate portraits', () => {
   const project = withProjectPhotos(
     {

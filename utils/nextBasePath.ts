@@ -18,7 +18,14 @@ export function resolveNextBasePathFromEnvLike(env: EnvLike): string {
 }
 
 export function resolveNextBasePath(): string {
-  return resolveNextBasePathFromEnvLike(process.env as EnvLike);
+  // Next inlines public variables in browser bundles only for direct property
+  // access. Keep client-side photo endpoints identical to server-generated URLs.
+  return resolveNextBasePathFromEnvLike({
+    NODE_ENV: process.env.NODE_ENV,
+    NEXT_PUBLIC_DEPLOYMENT_ENV: process.env.NEXT_PUBLIC_DEPLOYMENT_ENV,
+    NEXT_PUBLIC_BASE_PATH_PROD: process.env.NEXT_PUBLIC_BASE_PATH_PROD,
+    NEXT_PUBLIC_BASE_PATH_DEV: process.env.NEXT_PUBLIC_BASE_PATH_DEV,
+  });
 }
 
 export function prefixBasePath(path: string, basePath?: string): string {

@@ -119,7 +119,11 @@ export function projectPeople(projects: Project[]) {
       for (const name of entries) {
         add(
           entries.length === 1
-            ? { ...member, name }
+            ? {
+                ...member,
+                name,
+                imageUrl: member.imageUrl || personPhotoUrl(slug, name, member.userIdentifier),
+              }
             : { name, role: member.role, imageUrl: personPhotoUrl(slug, name) }
         );
       }

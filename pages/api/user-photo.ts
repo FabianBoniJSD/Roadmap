@@ -107,6 +107,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const { image, reason, source } = await request;
     if (!image) {
       res.setHeader('X-Roadmap-Photo-Status', reason);
+      // The application session is still valid. Do not cache a missing Graph
+      // grant as "no photo" or trigger a sign-in loop on permission errors.
+      if (reason.startsWith('microsoft-')) return res.status(204).end();
       if (reason === 'not-found' || reason === 'no-unique-account') {
         res.setHeader('Cache-Control', 'private, max-age=90');
         return res.status(204).end();

@@ -148,6 +148,22 @@
   font-size: 14px;
   border: 0;
 }
+.teamHint {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ds-border-subtle);
+  color: var(--ds-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.teamHint :global(.pill-button) {
+  min-height: 44px;
+  border: 1px solid var(--ds-border-default);
+  white-space: normal;
+}
 .files a {
   gap: 14px;
   flex-wrap: nowrap;

@@ -42,6 +42,10 @@ export default function ProjekteAnsehen() {
                     'Die Treffer eingrenzen',
                     'Wähle einen Bereich oder öffne «Filter». Dort findest du Status, Phase, Projektart, Fortschritt, Leitung, Monate und weitere Merkmale. «Nur laufende Projekte» prüft den heutigen Tag anhand der Start- und Enddaten.',
                   ],
+                  [
+                    'Abmelden',
+                    'Wähle «Abmelden» unter deinem Namen in der Seitenleiste. Auf dem Smartphone öffnest du dafür zuerst das Menü.',
+                  ],
                 ]}
               />
               <p>
@@ -69,6 +73,10 @@ export default function ProjekteAnsehen() {
                 [
                   'Projektdetails',
                   'Öffne ein Projekt, um Meilensteine, Zuständigkeiten und Dokumente zu sehen. Der Pfeil links über dem Projekttitel führt zur gleichen Auswahl zurück. In der Vorschau schliesst du das Fenster mit Escape.',
+                ],
+                [
+                  'Teamfotos',
+                  'Siehst du unter «Team» den Hinweis «Mit Microsoft anmelden», kannst du dort die Verbindung zu Microsoft 365 erneuern. Danach öffnet sich dasselbe Projekt wieder. Fehlt ein Foto oder lässt sich ein Name keinem eindeutigen Konto zuordnen, bleiben die Initialen sichtbar.',
                 ],
                 [
                   'Projektsteckbrief herunterladen',

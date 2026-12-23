@@ -341,13 +341,29 @@ der Datenbank. Nach einem Neustart oder Ablauf steht diese zusätzliche Bildquel
 nächsten Microsoft-Anmeldung zur Verfügung. Bei mehreren Prozessen müsste der Load Balancer
 Anfragen derselben Sitzung an denselben Prozess leiten.
 
+In den Projektdetails wertet die Teamansicht pro Person den Antwortheader
+`X-Roadmap-Photo-Status` aus. Für die folgenden Statuswerte liefert die Route HTTP 204.
+
+| Status                           | Verhalten in der Teamansicht                                                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `microsoft-sign-in`              | Die Roadmap-Sitzung ist gültig, aber die Graph-Berechtigung fehlt oder ist abgelaufen. «Mit Microsoft anmelden» führt nach der Anmeldung zum selben Projekt zurück. |
+| `microsoft-denied`               | Microsoft verweigert den Zugriff. Die Ansicht zeigt einen Hinweis ohne erneute Anmeldeaufforderung.                                                                 |
+| `microsoft-unavailable`          | «Erneut versuchen» lädt nur die vorübergehend fehlgeschlagenen Bilder neu.                                                                                          |
+| `not-found`, `no-unique-account` | Die Initialen bleiben sichtbar. Bei uneindeutigen Namen kann die Projektverwaltung das richtige SharePoint-Konto auswählen.                                         |
+
+Die Route erlaubt für die drei Microsoft-Statuswerte keine Zwischenspeicherung. Die
+Teamansicht lädt bis zu vier Bilder gleichzeitig und verwirft die Bild-URLs beim
+Verlassen des Projekts. Beispielprojekte verwenden ausschliesslich lokale Beispielbilder.
+
 ## Logout und Session-Ende
 
-`logout()` in [`utils/auth.ts`](../utils/auth.ts) sendet ein Same-Origin-POST an die serverseitige
-Logout-Route. Diese
-loescht das `HttpOnly`-App-Cookie und leitet anschliessend zum tenant-spezifischen Microsoft-
-Logout-Endpunkt weiter. Danach geht es zur konfigurierten `ENTRA_POST_LOGOUT_REDIRECT_URI` oder zur
-lokalen Login-Seite zurueck. GET-Logout und damit Logout-CSRF werden abgewiesen.
+Alle angemeldeten Personen finden «Abmelden» unter ihrem Konto in der Seitenleiste
+oder im mobilen Menü. `logout()` in [`utils/auth.ts`](../utils/auth.ts) sendet einen
+POST vom selben Ursprung an die Logout-Route. Die Route verwirft die Graph-Berechtigung,
+widerruft die Sitzung und löscht das `HttpOnly`-Cookie. Anschliessend leitet sie zur
+Microsoft-Abmeldung des Mandanten weiter. Danach geht es zur konfigurierten
+`ENTRA_POST_LOGOUT_REDIRECT_URI` oder zur lokalen Anmeldeseite zurück. GET-Anfragen
+und POST-Anfragen aus fremden Ursprüngen werden abgewiesen.
 
 Es gibt keine Refresh-Token-Speicherung. Jede App-Session besitzt jedoch eine serverseitige
 `AuthSession`-Zeile. Logout markiert ihre `jti` vor dem Loeschen des Cookies als widerrufen; ein

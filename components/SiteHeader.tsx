@@ -6,6 +6,7 @@ import {
   getAdminSessionState,
   hasAdminAccessToCurrentInstance,
   hasValidAdminSession,
+  logout,
 } from '@/utils/auth';
 import ColorModeToggle from '@/components/ColorModeToggle';
 import { INSTANCE_QUERY_PARAM, INSTANCE_COOKIE_NAME } from '@/utils/instanceConfig';
@@ -18,6 +19,7 @@ import {
   FiHome,
   FiLayers,
   FiLogIn,
+  FiLogOut,
   FiMenu,
   FiMessageSquare,
   FiSettings,
@@ -258,36 +260,44 @@ const SiteHeader: React.FC<SiteHeaderProps> = ({
           {navLink({ key: 'docs', href: '/docs', label: 'Dokumentation', icon: FiBookOpen })}
           <OrbitLauncher inline />
         </nav>
-        <Link
-          href="/instances"
-          className="site-account"
-          title={account || 'Bei der Instanzübersicht anmelden'}
-        >
-          {account && signedIn && instanceSlug ? (
-            <span aria-hidden="true" className="site-portrait">
-              <Portrait
-                key={account}
-                person={{
-                  name: account,
-                  imageUrl:
-                    prefixBasePath('/api/user-photo') +
-                    '?' +
-                    new URLSearchParams({
-                      self: '1',
-                      size: 'S',
-                      [INSTANCE_QUERY_PARAM]: instanceSlug,
-                    }),
-                }}
-              />
-            </span>
-          ) : account ? (
-            <FiUser aria-hidden="true" />
-          ) : (
-            <FiLogIn aria-hidden="true" />
+        <div className="site-profile">
+          <Link
+            href="/instances"
+            className="site-account"
+            title={account || (signedIn ? 'Meine Instanzen' : 'Bei der Instanzübersicht anmelden')}
+          >
+            {account && signedIn && instanceSlug ? (
+              <span aria-hidden="true" className="site-portrait">
+                <Portrait
+                  key={account}
+                  person={{
+                    name: account,
+                    imageUrl:
+                      prefixBasePath('/api/user-photo') +
+                      '?' +
+                      new URLSearchParams({
+                        self: '1',
+                        size: 'S',
+                        [INSTANCE_QUERY_PARAM]: instanceSlug,
+                      }),
+                  }}
+                />
+              </span>
+            ) : signedIn ? (
+              <FiUser aria-hidden="true" />
+            ) : (
+              <FiLogIn aria-hidden="true" />
+            )}
+            <span>{account || (signedIn ? 'Mein Konto' : 'Anmelden')}</span>
+            <FiArrowUpRight aria-hidden="true" />
+          </Link>
+          {signedIn && (
+            <button type="button" className="ds-nav-link site-logout" onClick={logout}>
+              <FiLogOut aria-hidden="true" />
+              Abmelden
+            </button>
           )}
-          <span>{account || 'Anmelden'}</span>
-          <FiArrowUpRight aria-hidden="true" />
-        </Link>
+        </div>
       </div>
       {signedIn && instanceSlug && (
         <ActivityIndicator

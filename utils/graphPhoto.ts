@@ -1,5 +1,6 @@
 import { directoryMail } from './photoDirectory';
 import { profileImageType } from './sharePointPhotos';
+import type { PhotoResult } from './readProfilePhoto';
 
 // Next API routes may be separate bundles in the same Node process. Keep only
 // the existing delegated Graph grant, scoped to the validated login session.
@@ -46,11 +47,17 @@ async function imageBody(response: Response) {
   return type ? { type, bytes } : null;
 }
 
-export async function readGraphPhoto(sessionId: string, self: boolean, principal?: string) {
-  const grant = grants.get(sessionId);
-  if (!grant || grant.until <= Date.now()) return null;
+export async function readGraphPhoto(
+  sessionId: string,
+  self: boolean,
+  principal?: string
+): Promise<PhotoResult | null> {
   const upn = directoryMail(principal);
   if (!self && !upn) return null;
+  const grant = grants.get(sessionId);
+  // An app session can outlive the process or the delegated access token.
+  // A verified person may still have a photo once the viewer signs in again.
+  if (!grant || grant.until <= Date.now()) return { image: null, reason: 'microsoft-sign-in' };
   const resource = self ? 'me' : 'users/' + encodeURIComponent(upn);
   try {
     const base = 'https://graph.microsoft.com/v1.0/' + resource;
@@ -62,19 +69,28 @@ export async function readGraphPhoto(sessionId: string, self: boolean, principal
     };
     let response = await fetch(base + '/photos/96x96/$value', options);
     // Some Entra profiles have only an original and no sized Microsoft 365 thumbnail.
-    if (response.status === 404 && grants.get(sessionId) === grant) {
+    if (response.status === 404 && grants.get(sessionId) === grant && grant.until > Date.now()) {
       await response.body?.cancel();
       response = await fetch(base + '/photo/$value', options);
     }
     if (!response.ok || Number(response.headers.get('content-length')) > maxImageBytes) {
-      if (response.status === 401 && grants.get(sessionId) === grant) forgetPhotoGrant(sessionId);
       await response.body?.cancel();
-      return null;
+      if (response.status === 401) {
+        if (grants.get(sessionId) === grant) forgetPhotoGrant(sessionId);
+        return { image: null, reason: 'microsoft-sign-in' };
+      }
+      if (response.status === 403) return { image: null, reason: 'microsoft-denied' };
+      if (response.status === 404) return { image: null, reason: 'not-found' };
+      return { image: null, reason: 'microsoft-unavailable' };
     }
     const image = await imageBody(response);
-    return grants.get(sessionId) === grant && grant.until > Date.now() ? image : null;
+    if (grants.get(sessionId) !== grant || grant.until <= Date.now())
+      return { image: null, reason: 'microsoft-sign-in' };
+    return image
+      ? { image, source: 'microsoft-365' }
+      : { image: null, reason: 'microsoft-unavailable' };
   } catch {
     // A missing or expired Microsoft 365 photo must never break the roadmap.
-    return null;
+    return { image: null, reason: 'microsoft-unavailable' };
   }
 }

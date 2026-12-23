@@ -4,8 +4,19 @@ import { directoryPhotoUrl, photoTargets, profileImageType } from './sharePointP
 import { getInternalSharePointBaseUrl } from './internalApiBaseUrl';
 
 type PhotoTarget = { path: string | null; accountName: string; upn?: string };
-type Failure = 'not-found' | 'no-unique-account' | 'access-denied' | 'unavailable' | 'not-an-image';
+type Failure =
+  | 'not-found'
+  | 'no-unique-account'
+  | 'access-denied'
+  | 'unavailable'
+  | 'not-an-image'
+  | 'microsoft-sign-in'
+  | 'microsoft-denied'
+  | 'microsoft-unavailable';
 type ImageResult = { bytes: Buffer; type: string };
+export type PhotoResult =
+  | { image: ImageResult; source: 'sharepoint' | 'directory' | 'microsoft-365'; reason?: never }
+  | { image: null; reason: Failure; source?: never };
 
 // This farm's built-in SharePoint silhouettes are served as successful PNGs.
 // Match their exact bytes, never reject a real photo based on its dimensions.
@@ -26,8 +37,8 @@ export async function readProfilePhoto(
   legacy: PhotoTarget,
   size: string,
   directoryConfigured: boolean,
-  graph?: (upn?: string) => Promise<ImageResult | null>
-): Promise<{ image: ImageResult | null; reason: Failure; source?: string }> {
+  graph?: (upn?: string) => Promise<PhotoResult | null>
+): Promise<PhotoResult> {
   let reason: Failure = 'not-found';
   const target = person ? await service.resolvePhotoTarget(person) : legacy;
   if (!target) return { image: null, reason: 'no-unique-account' };
@@ -68,7 +79,7 @@ export async function readProfilePhoto(
   }
 
   let image = await read(target, false);
-  if (image) return { image, reason, source: 'sharepoint' };
+  if (image) return { image, source: 'sharepoint' };
   if (person && directoryConfigured && target.accountName) {
     // Keep the verified account, even when the site and directory have different
     // profile permissions. Never guess a second person with a similar name.
@@ -76,12 +87,12 @@ export async function readProfilePhoto(
     if (source) {
       upn ||= source.upn;
       image = await read({ ...source, path: source.path || target.path }, true);
-      if (image) return { image, reason, source: 'directory' };
+      if (image) return { image, source: 'directory' };
     }
   }
   if (graph && person) {
-    image = await graph(upn);
-    if (image) return { image, reason, source: 'microsoft-365' };
+    const result = await graph(upn);
+    if (result) return result;
   }
   return { image: null, reason: silhouette ? 'not-found' : reason };
 }

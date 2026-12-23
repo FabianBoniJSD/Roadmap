@@ -390,10 +390,7 @@ export async function hasAdminAccess(): Promise<boolean> {
   }
 }
 
-/**
- * Logout (no-op for service account based auth)
- * Kept for backwards compatibility
- */
+// Revoke the Roadmap session via a same-origin POST before Microsoft signs out.
 export function logout(): void {
   if (typeof window !== 'undefined') {
     log('logout: clearing stored session');

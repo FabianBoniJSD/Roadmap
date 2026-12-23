@@ -8,6 +8,8 @@ const jpeg = Uint8Array.of(255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1);
 const upn = 'mia.mueller@example.org';
 const session = 'test-session';
 const token = 'synthetic-token';
+const signIn = { image: null, reason: 'microsoft-sign-in' };
+const unavailable = { image: null, reason: 'microsoft-unavailable' };
 
 test('photo access is tied to the login, has a fixed Graph destination and never follows a redirect', async (t) => {
   t.after(() => forgetPhotoGrant(session));
@@ -18,10 +20,10 @@ test('photo access is tied to the login, has a fixed Graph destination and never
   });
   for (const expires of [0, 30, NaN]) {
     rememberPhotoGrant(session, token, expires);
-    assert.equal(await readGraphPhoto(session, true), null);
+    assert.deepEqual(await readGraphPhoto(session, true), signIn);
   }
   rememberPhotoGrant(session, token, 1800);
-  assert.equal(await readGraphPhoto('other-session', true), null);
+  assert.deepEqual(await readGraphPhoto('other-session', true), signIn);
   for (const input of [
     undefined,
     'Mia Müller',
@@ -33,10 +35,16 @@ test('photo access is tied to the login, has a fixed Graph destination and never
     assert.equal(await readGraphPhoto(session, false, input), null);
   }
   assert.equal(calls.length, 0);
-  assert.equal((await readGraphPhoto(session, false, upn.toUpperCase()))?.type, 'image/jpeg');
-  assert.equal((await readGraphPhoto(session, true, 'unrelated@example.org'))?.type, 'image/jpeg');
+  assert.equal(
+    (await readGraphPhoto(session, false, upn.toUpperCase()))?.image?.type,
+    'image/jpeg'
+  );
+  assert.equal(
+    (await readGraphPhoto(session, true, 'unrelated@example.org'))?.image?.type,
+    'image/jpeg'
+  );
   forgetPhotoGrant(session);
-  assert.equal(await readGraphPhoto(session, true), null);
+  assert.deepEqual(await readGraphPhoto(session, true), signIn);
   assert.deepEqual(
     calls.map(({ url }) => url),
     [
@@ -65,12 +73,12 @@ test('a missing thumbnail may use the original but an invalid grant, oversized b
     return result();
   });
   const read = () => readGraphPhoto(session, true);
-  assert.equal((await read())?.type, 'image/jpeg');
+  assert.equal((await read())?.image?.type, 'image/jpeg');
   assert.equal(urls.length, 2);
   result = () => new Response('<html>login</html>', { headers: { 'Content-Type': 'image/png' } });
-  assert.equal(await read(), null);
+  assert.deepEqual(await read(), unavailable);
   result = () => new Response(jpeg, { headers: { 'Content-Length': '2000000' } });
-  assert.equal(await read(), null);
+  assert.deepEqual(await read(), unavailable);
   result = () =>
     new Response(
       new ReadableStream({
@@ -81,13 +89,43 @@ test('a missing thumbnail may use the original but an invalid grant, oversized b
         },
       })
     );
-  assert.equal(await read(), null);
-  for (const status of [403, 429, 401]) {
+  assert.deepEqual(await read(), unavailable);
+  for (const [status, expected] of [
+    [403, { image: null, reason: 'microsoft-denied' }],
+    [429, unavailable],
+    [401, signIn],
+  ] as const) {
     result = () => new Response(null, { status });
-    assert.equal(await read(), null);
+    assert.deepEqual(await read(), expected);
   }
-  assert.equal(await read(), null);
+  assert.deepEqual(await read(), signIn);
   assert.equal(urls.length, 8);
+});
+
+test('an old session can recover multiple distinct photos without confusing a missing photo with a missing grant', async (t) => {
+  t.after(() => forgetPhotoGrant(session));
+  const others = ['missing@example.org', 'second@example.org', 'third@example.org'];
+  const read = (person: string) => readGraphPhoto(session, false, person);
+  const requests: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const person = decodeURIComponent(new URL(url).pathname.split('/')[3]);
+    requests.push(person);
+    const index = others.indexOf(person);
+    assert.ok(index >= 0);
+    if (index === 0) return new Response(null, { status: 404 });
+    return new Response(Uint8Array.of(...jpeg, index));
+  });
+  assert.equal(await read(''), null);
+  assert.deepEqual(await Promise.all(others.map(read)), [signIn, signIn, signIn]);
+  assert.equal(requests.length, 0);
+  rememberPhotoGrant(session, token, 1800);
+  const [first, second, third] = await Promise.all(others.map(read));
+  assert.deepEqual(first, { image: null, reason: 'not-found' });
+  assert.deepEqual(second.image?.bytes, Buffer.from([...jpeg, 1]));
+  assert.deepEqual(third.image?.bytes, Buffer.from([...jpeg, 2]));
+  assert.deepEqual(requests.sort(), [others[0], ...others]);
+  forgetPhotoGrant(session);
+  assert.deepEqual(await read(others[1]), signIn);
 });
 
 test('logout while Graph is responding discards the image', async (t) => {
@@ -97,7 +135,7 @@ test('logout while Graph is responding discards the image', async (t) => {
     forgetPhotoGrant(session);
     return new Response(jpeg);
   });
-  assert.equal(await readGraphPhoto(session, false, upn), null);
+  assert.deepEqual(await readGraphPhoto(session, false, upn), signIn);
 });
 
 test('the directory must establish an identity before Graph can be used, and SharePoint takes precedence', async (t) => {
@@ -117,7 +155,10 @@ test('the directory must establish an identity before Graph can be used, and Sha
   const seen: string[] = [];
   const graph = async (principal?: string) => {
     seen.push(principal);
-    return { bytes: Buffer.from(jpeg), type: 'image/jpeg' };
+    return {
+      image: { bytes: Buffer.from(jpeg), type: 'image/jpeg' },
+      source: 'microsoft-365' as const,
+    };
   };
   const read = (name = 'Mia Müller') => readProfilePhoto(name, mail, 'M', true, graph);
   assert.equal((await read()).reason, 'no-unique-account');
