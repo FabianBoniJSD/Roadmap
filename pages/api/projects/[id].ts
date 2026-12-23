@@ -70,6 +70,18 @@ const syncProjectRelations = async (
 };
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  const allowed = ['GET', 'PUT', 'DELETE'];
+  if (!allowed.includes(req.method || '')) {
+    res.setHeader('Allow', allowed);
+    return res.status(405).end(`Method ${req.method} Not Allowed`);
+  }
+
+  // Report expired sign-ins before looking up an instance or a project.
+  // The detail page uses this status to resume the same project after login.
+  const session = await requireUserSession(req).catch(() => null);
+  if (!session) return res.status(401).json({ error: 'Unauthorized' });
+
   const { id } = req.query;
   let instance: RoadmapInstanceConfig | null = null;
   try {
@@ -97,7 +109,6 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   // GET - Fetch a single project
   if (req.method === 'GET') {
     try {
-      const session = await requireUserSession(req);
       if (
         !(await isReadSessionAllowedForInstance({
           session,
@@ -149,8 +160,6 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         return res.status(501).json({ error: 'Sample data instance is read-only' });
       }
 
-      const session = await requireUserSession(req);
-
       if (
         !(await isAdminSessionAllowedForInstance({
           session,
@@ -200,8 +209,6 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         return res.status(501).json({ error: 'Sample data instance is read-only' });
       }
 
-      const session = await requireUserSession(req);
-
       if (
         !(await isAdminSessionAllowedForInstance({
           session,
@@ -221,9 +228,6 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       console.error('Error deleting project:', error);
       res.status(500).json({ error: 'Failed to delete project' });
     }
-  } else {
-    res.setHeader('Allow', ['GET', 'PUT', 'DELETE']);
-    res.status(405).end(`Method ${req.method} Not Allowed`);
   }
 }
 
