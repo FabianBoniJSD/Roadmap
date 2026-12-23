@@ -56,16 +56,15 @@ export function normalizeTeamMembers(value: unknown): TeamMember[] {
 
 type DirectoryEntry = { name: string; userIdentifier?: string; email?: string };
 
-export function uniquePhotoAccount(name: string, people: DirectoryEntry[]) {
+export function firstTeamPhotoAccount(name: string, people: DirectoryEntry[]) {
   const key = normalizePersonName(name).toLowerCase();
-  const matches = new Map<string, string>();
+  if (!key || isPhotoPlaceholder(key)) return null;
   for (const person of people) {
     if (normalizePersonName(person.name).toLowerCase() !== key) continue;
     const account = directoryAccount(person.userIdentifier, person.email);
-    if (!account) return null;
-    matches.set(account.toLowerCase(), account);
+    if (account) return account;
   }
-  return matches.size === 1 ? Array.from(matches.values())[0] : null;
+  return null;
 }
 
 export function isPhotoPlaceholder(value: string) {
@@ -107,7 +106,7 @@ export function projectPeople(projects: Project[]) {
     for (const name of leads) {
       const userIdentifier =
         (leads.length === 1 && directoryAccount(project.projektleitungIdentifier)) ||
-        uniquePhotoAccount(name, project.teamMembers ?? []) ||
+        firstTeamPhotoAccount(name, project.teamMembers ?? []) ||
         undefined;
       const imageUrl =
         (leads.length === 1 && project.projektleitungImageUrl) ||
@@ -152,7 +151,7 @@ export function withProjectPhotos(project: Project, slug: string): Project {
   const matchingAccount =
     lead &&
     (directoryAccount(project.projektleitungIdentifier) ||
-      uniquePhotoAccount(lead, project.teamMembers ?? []));
+      firstTeamPhotoAccount(lead, project.teamMembers ?? []));
   return {
     ...project,
     photoInstanceSlug: slug,

@@ -147,8 +147,16 @@ test('the active site, configured directory and diagnostic failures use the real
       false
     );
     mode = 'ambiguous';
-    assert.deepEqual(await read(name), { image: null, reason: 'no-unique-account' });
-    assert.equal(requests.length, 0);
+    for (const person of [name, email]) {
+      const result = await read(person);
+      assert.equal(result.source, 'directory');
+      assert.equal(result.image?.type, 'image/jpeg');
+      assert.equal(lookups, 1);
+      const profiles = requests.filter((url) => url.searchParams.has('@v'));
+      assert.ok(profiles.length > 0);
+      assert.ok(profiles.every((url) => url.searchParams.get('@v') === "'" + login + "'"));
+      assert.ok(requests.every((url) => !url.searchParams.get('accountname')?.includes('mw2')));
+    }
     mode = 'restricted';
     assert.equal((await read(login)).image?.type, 'image/jpeg');
     assert.equal(requests.at(-1)?.searchParams.get('accountname'), 'ORG\\mw');

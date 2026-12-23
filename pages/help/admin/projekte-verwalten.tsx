@@ -78,9 +78,10 @@ export default function ProjekteVerwalten() {
                 Person das passende Konto und die Rolle und speichere das Projekt.
               </p>
               <p>
-                Bei älteren Einträgen sucht die Roadmap nach dem Namen. Fehlt in SharePoint ein
-                Foto, prüft sie nach der Microsoft-Anmeldung auch Microsoft 365. Bei uneindeutigen
-                Namen oder fehlenden Fotos siehst du die Initialen.
+                Ohne gespeicherte Zuordnung sucht die Roadmap nach dem Namen. Bleiben mehrere
+                passende Konten übrig, verwendet sie für das Foto den ersten Treffer. Du kannst
+                diese Auswahl jederzeit durch eine eigene Kontowahl ersetzen. Fehlt das Bild in
+                SharePoint, prüft die Roadmap nach der Microsoft-Anmeldung auch Microsoft 365.
               </p>
               <p>
                 Zum dauerhaften Speichern der Verknüpfungen braucht die Instanz die aktuellen

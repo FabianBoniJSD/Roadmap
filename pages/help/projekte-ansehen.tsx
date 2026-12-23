@@ -76,7 +76,7 @@ export default function ProjekteAnsehen() {
                 ],
                 [
                   'Teamfotos',
-                  'Siehst du unter «Team» den Hinweis «Mit Microsoft anmelden», kannst du dort die Verbindung zu Microsoft 365 erneuern. Danach öffnet sich dasselbe Projekt wieder. Fehlt ein Foto oder lässt sich ein Name keinem eindeutigen Konto zuordnen, bleiben die Initialen sichtbar.',
+                  'Unter «Team» kannst du bei Bedarf mit «Mit Microsoft anmelden» die Verbindung erneuern. Danach öffnet sich dasselbe Projekt wieder. Passen mehrere Konten gleich gut, verwendet die Roadmap das erste passende Konto. Fehlt ein Konto oder Foto, bleiben die Initialen sichtbar.',
                 ],
                 [
                   'Projektsteckbrief herunterladen',

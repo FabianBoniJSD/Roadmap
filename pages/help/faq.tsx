@@ -37,7 +37,7 @@ export default function FAQ() {
                 ],
                 [
                   'Warum haben manche Personen nur Initialen?',
-                  'Die Roadmap zeigt ein Foto, wenn SharePoint die Person eindeutig zuordnen und das Bild bereitstellen kann. Bei mehreren gleichnamigen Personen oder einem fehlenden Foto erscheinen die Initialen.',
+                  'Die Roadmap zeigt Initialen, wenn sie kein passendes Konto oder kein Foto findet. Bei mehreren gleich guten Treffern verwendet sie das erste passende Konto. Falls das Foto zur falschen Person gehört, kann die Projektverwaltung das richtige Konto im Projekt auswählen.',
                 ],
                 [
                   'Warum sehe ich andere Projekte als mein Team?',

@@ -327,8 +327,14 @@ vorab genehmigt sein; sie wird nicht explizit als Scope in dieser Login-URL ange
 
 ## Profilbilder
 
-Nach der Instanzprüfung liest `/api/user-photo` Bilder aus SharePoint. Bei fehlenden Fotos
-oder einem bekannten Standardbild kann die Route das Bild des eindeutig zugeordneten Kontos
+Nach der Instanzprüfung liest `/api/user-photo` Bilder aus SharePoint. Ein ausdrücklich
+ausgewähltes Konto hat Vorrang. Fehlt die Zuordnung für die Projektleitung, sucht die Roadmap
+zunächst im Projektteam. Dort zählt der erste Eintrag mit gleichem Namen und hinterlegtem Konto.
+Lässt sich bei der Verzeichnissuche kein eindeutiges Hauptkonto bestimmen, verwendet die Roadmap
+für das Foto den ersten passenden Treffer in der Reihenfolge der SharePoint-Suche. Diese Auswahl
+verändert weder die gespeicherten Projektdaten noch die Zugriffsrechte.
+
+Bei fehlenden Fotos oder einem bekannten Standardbild kann die Route das Bild desselben Kontos
 über Microsoft Graph abrufen. Sie verwendet die beim Login bereits erteilte delegierte
 Berechtigung `User.Read` für [Profilbilder](https://learn.microsoft.com/en-us/graph/api/profilephoto-get?view=graph-rest-1.0).
 Der Browser erhält weder das Graph-Token noch eine externe Bild-URL.
@@ -349,7 +355,7 @@ In den Projektdetails wertet die Teamansicht pro Person den Antwortheader
 | `microsoft-sign-in`              | Die Roadmap-Sitzung ist gültig, aber die Graph-Berechtigung fehlt oder ist abgelaufen. «Mit Microsoft anmelden» führt nach der Anmeldung zum selben Projekt zurück. |
 | `microsoft-denied`               | Microsoft verweigert den Zugriff. Die Ansicht zeigt einen Hinweis ohne erneute Anmeldeaufforderung.                                                                 |
 | `microsoft-unavailable`          | «Erneut versuchen» lädt nur die vorübergehend fehlgeschlagenen Bilder neu.                                                                                          |
-| `not-found`, `no-unique-account` | Die Initialen bleiben sichtbar. Bei uneindeutigen Namen kann die Projektverwaltung das richtige SharePoint-Konto auswählen.                                         |
+| `not-found`, `no-unique-account` | Ohne Foto oder passendes Konto bleiben die Initialen sichtbar. Die Projektverwaltung kann das gewünschte SharePoint-Konto auswählen.                                |
 
 Die Route erlaubt für die drei Microsoft-Statuswerte keine Zwischenspeicherung. Die
 Teamansicht lädt bis zu vier Bilder gleichzeitig und verwirft die Bild-URLs beim

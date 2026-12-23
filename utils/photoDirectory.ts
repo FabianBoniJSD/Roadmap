@@ -38,7 +38,8 @@ function matchesWorkAddress(name: string, entry: Entry) {
   );
 }
 
-// Never choose a person by result order or by who happens to have a picture.
+// Prefer an identifiable primary account. If several accounts still match,
+// use the first in picker order for this photo only, even if it has no image.
 export async function findPhotoAccount(
   person: string,
   search: (name: string) => Promise<Entry[]>,
@@ -54,41 +55,56 @@ export async function findPhotoAccount(
   if (!results.length && parts.length > 1) {
     results = await search(parts.at(-1) + ', ' + parts[0]);
   }
-  if (!results.length || results.length >= 20) return null;
+  if (!results.length) return null;
 
   const exact = results.filter((row) => normalizePersonName(row.name).toLowerCase() === key);
-  const candidates = new Map<string, Candidate>();
-  for (const row of exact.length ? exact : results) {
-    const account = directoryAccount(row.userIdentifier, row.email);
-    if (!account) return null;
-    const email = directoryMail(row.email);
-    const id = account.toLowerCase();
-    if (email || !candidates.has(id)) candidates.set(id, { account, email });
-  }
-
   if (!exact.length) {
-    if (candidates.size !== 1) return null;
-    const [only] = candidates.values();
-    const details = await profile(only.account);
-    if (!details || details.hidden) return null;
-    if (details.fullName?.toLowerCase() === key) return only;
-    if (details.workEmail === only.email && matchesWorkAddress(key, results[0])) return only;
+    // Inexact suggestions can include unrelated people. Confirm the account
+    // against the full name or its published work address before using it.
+    if (results.length >= 20) return null;
+    for (const row of results) {
+      const account = directoryAccount(row.userIdentifier, row.email);
+      if (!account) continue;
+      const email = directoryMail(row.email);
+      const addressMatches = matchesWorkAddress(key, row);
+      if (results.length > 1 && !addressMatches) continue;
+      const details = await profile(account);
+      if (!details || details.hidden) continue;
+      if (
+        details.fullName?.toLowerCase() === key ||
+        (addressMatches && details.workEmail === email)
+      )
+        return { account, email };
+    }
     return null;
   }
 
-  if (candidates.size === 1) return candidates.values().next().value;
+  const candidates = new Map<string, Candidate>();
+  for (const row of exact) {
+    const account = directoryAccount(row.userIdentifier, row.email);
+    if (!account) continue;
+    const email = directoryMail(row.email);
+    const id = account.toLowerCase();
+    const existing = candidates.get(id);
+    if (!existing) candidates.set(id, { account, email });
+    else if (!existing.email && email) existing.email = email;
+  }
+
+  const [first] = candidates.values();
+  if (!first) return null;
+  if (candidates.size === 1) return first;
   // SharePoint returns secondary network accounts as well as mailboxes.
-  // Only the primary, visible work account can disambiguate old text fields.
+  // Keep using a unique, visible work account when one can be established.
   const mailboxes = [...candidates.values()].filter((row) => row.email);
-  if (!mailboxes.length || mailboxes.length > 4) return null;
-  if (new Set(mailboxes.map((row) => row.email)).size !== mailboxes.length) return null;
+  if (!mailboxes.length || mailboxes.length > 4) return first;
+  if (new Set(mailboxes.map((row) => row.email)).size !== mailboxes.length) return first;
   const profiles = await Promise.all(mailboxes.map((row) => profile(row.account)));
-  if (profiles.some((p) => !p)) return null;
+  if (profiles.some((p) => !p)) return first;
   let match: Candidate | null = null;
   for (const [i, record] of profiles.entries()) {
     if (record.hidden || !record.workEmail) continue;
-    if (match || record.workEmail !== mailboxes[i].email) return null;
+    if (match || record.workEmail !== mailboxes[i].email) return first;
     match = mailboxes[i];
   }
-  return match;
+  return match ?? first;
 }

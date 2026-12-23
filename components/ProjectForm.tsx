@@ -447,8 +447,8 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
             />
           ) : (
             <p className={styles.hint}>
-              Wähle eine Person über die Suche, um das Profilbild eindeutig zuzuordnen. Ein Name
-              genügt für die Anzeige als Text.
+              Wähle das passende Konto über die Suche. Bei einem frei eingegebenen Namen verwendet
+              die Roadmap für das Foto den ersten von mehreren gleich guten Treffern.
             </p>
           )}
         </div>

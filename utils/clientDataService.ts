@@ -2933,11 +2933,12 @@ class ClientDataService {
     let directoryLogin: string | undefined;
     if (isMail && !siteLogin && !directory) {
       const results = await this.searchUsers(login).catch(() => []);
-      const exact = results.filter(
-        (person) => person.email?.trim().toLowerCase() === login.toLowerCase()
-      );
-      const matches = new Set(exact.map((person) => directoryAccount(person.userIdentifier)));
-      if (matches.size === 1) directoryLogin = matches.values().next().value;
+      const email = login.toLowerCase();
+      for (const person of results) {
+        if (person.email?.trim().toLowerCase() !== email) continue;
+        directoryLogin = directoryAccount(person.userIdentifier);
+        if (directoryLogin) break;
+      }
     }
     const accounts = new Set([
       ...(siteLogin ? [siteLogin] : []),

@@ -34,31 +34,63 @@ test('an unambiguous work account survives secondary logins, stale accounts and 
   assert.deepEqual(await resolve([extra, primary, duplicate]), account);
   assert.deepEqual(await resolve([duplicate, extra, primary], true), account);
   assert.deepEqual(await resolve([primary, primary, extra]), account);
-  assert.equal(await findPhotoAccount('Mia Müller', async () => [primary, extra], noProfile), null);
+  assert.deepEqual(
+    await findPhotoAccount('Mia Müller', async () => [primary, extra], noProfile),
+    account
+  );
 });
 
-test('namesakes stay unresolved even with one image, an unavailable profile or two claims for one address', async () => {
+test('unresolved namesakes use the first matching account in picker order, regardless of who has a photo', async () => {
   const people = async () => [duplicate, primary];
   for (const other of [null, { ...profile(duplicate.userIdentifier), path: '/photo.png' }]) {
-    assert.equal(
+    assert.deepEqual(
       await findPhotoAccount('Mia Müller', people, async (id) =>
         id === primary.userIdentifier ? profile(id) : other
       ),
-      null
+      { account: duplicate.userIdentifier, email: duplicate.email }
     );
   }
-  assert.equal(
+  assert.deepEqual(
+    await findPhotoAccount(
+      'Mia Müller',
+      async () => [primary, duplicate],
+      async (id) =>
+        id === primary.userIdentifier ? profile(id) : { ...profile(id), path: '/photo.png' }
+    ),
+    account
+  );
+  assert.deepEqual(
     await findPhotoAccount(
       'Mia Müller',
       async () => [primary, { ...duplicate, email: primary.email }],
       noProfile
     ),
-    null
+    account
   );
-  assert.equal(
-    await findPhotoAccount('Mia Müller', async () => Array(20).fill(primary), noProfile),
-    null
+  assert.deepEqual(
+    await findPhotoAccount(
+      'Mia Müller',
+      async () => [extra, primary, duplicate],
+      async (id) => profile(id)
+    ),
+    { account: extra.userIdentifier, email: undefined }
   );
+});
+
+test('a full result page can use the first exact account while unrelated or invalid entries cannot provide a photo', async () => {
+  const unrelated = { ...duplicate, name: 'Mia Müller-Graf' };
+  const invalid = { name: primary.name, userIdentifier: 'unknown' };
+  assert.deepEqual(
+    await findPhotoAccount(
+      'Mia Müller',
+      async () => [unrelated, invalid, primary, ...Array(17).fill(duplicate)],
+      noProfile
+    ),
+    account
+  );
+  assert.equal(await findPhotoAccount('Mia Müller', async () => [invalid], noProfile), null);
+  assert.equal(await findPhotoAccount('Mia Müller', async () => [unrelated], noProfile), null);
+  assert.equal(await findPhotoAccount('Mia Müller', async () => [], noProfile), null);
 });
 
 test('a surname-first retry and missing middle name require corroboration from the directory', async () => {
@@ -84,6 +116,24 @@ test('a surname-first retry and missing middle name require corroboration from t
     await findPhotoAccount('Mia Müller', search, async (id) => ({ ...profile(id), hidden: true })),
     null
   );
+});
+
+test('an inexact search skips unrelated names and stops at the first corroborated work account', async () => {
+  const seen: string[] = [];
+  const match = await findPhotoAccount(
+    'Mia Müller',
+    async () => [
+      { ...duplicate, name: 'Mia Müller-Graf' },
+      { ...primary, name: 'Mia Carla Müller' },
+      { ...primary, name: 'Mia Lena Müller', userIdentifier: 'ORG\\another' },
+    ],
+    async (id) => {
+      seen.push(id);
+      return profile(id);
+    }
+  );
+  assert.deepEqual(match, account);
+  assert.deepEqual(seen, [primary.userIdentifier]);
 });
 
 test('legacy free text is split without sharing a photo or changing editable fields and placeholders stay local', async () => {

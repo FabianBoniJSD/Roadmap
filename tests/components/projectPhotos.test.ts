@@ -3,10 +3,10 @@ import test from 'node:test';
 import { getSampleProjects } from '../../utils/sampleInstanceData';
 import {
   explicitAccount,
+  firstTeamPhotoAccount,
   normalizeTeamMembers,
   normalizePersonName,
   projectPeople,
-  uniquePhotoAccount,
   withProjectPhotos,
 } from '../../utils/projectPhotos';
 import {
@@ -24,11 +24,15 @@ test('resolve known identifiers without assuming the company mail domain or shor
   assert.equal(normalizePersonName(' Müller,  Mia  Julia '), 'Mia Julia Müller');
   const user = { name: 'Müller, Mia Julia', userIdentifier: 'ORG\\mmu' };
   const other = { name: 'Mia Julia Müller', userIdentifier: 'ORG\\mmu2' };
-  assert.equal(uniquePhotoAccount('Mia Julia Müller', [user, user]), user.userIdentifier);
-  assert.equal(uniquePhotoAccount('Mia Julia Müller', [other, user]), null);
-  assert.equal(uniquePhotoAccount('Mia Müller', [user]), null);
+  assert.equal(firstTeamPhotoAccount('Mia Julia Müller', [user, user]), user.userIdentifier);
+  assert.equal(firstTeamPhotoAccount('Mia Julia Müller', [other, user]), other.userIdentifier);
   assert.equal(
-    uniquePhotoAccount('JULIA O’NEIL', [{ name: 'Julia O’Neil', email: 'jul@example.org' }]),
+    firstTeamPhotoAccount('Mia Julia Müller', [{ name: user.name }, user, other]),
+    user.userIdentifier
+  );
+  assert.equal(firstTeamPhotoAccount('Mia Müller', [user]), null);
+  assert.equal(
+    firstTeamPhotoAccount('JULIA O’NEIL', [{ name: 'Julia O’Neil', email: 'jul@example.org' }]),
     'jul@example.org'
   );
 });
@@ -104,11 +108,24 @@ test('a lead listed on a team counts once and namesakes keep separate portraits'
     'alpha'
   );
   const people = projectPeople([project, project]);
+  assert.equal(project.projektleitungImageUrl, project.teamMembers[0].imageUrl);
+  assert.equal(project.projektleitungIdentifier, undefined);
+  assert.equal(people[0].isLead, true);
   assert.deepEqual(
     people.map((person) => person.userIdentifier),
     ['kb@example.org', 'kb2@example.org']
   );
   assert.notEqual(people[0].imageUrl, people[1].imageUrl);
+  const selected = withProjectPhotos(
+    {
+      ...project,
+      projektleitungImageUrl: null,
+      projektleitungIdentifier: 'kb2@example.org',
+    },
+    'alpha'
+  );
+  assert.equal(selected.projektleitungImageUrl, selected.teamMembers[1].imageUrl);
+  assert.equal(projectPeople([selected])[0].userIdentifier, 'kb2@example.org');
 });
 
 test('SharePoint library files work at the root and below a site and never forward arbitrary URLs', () => {
@@ -184,8 +201,15 @@ test('SharePoint profile lookup uses an exact login and falls back to the photo 
     success = false;
     assert.deepEqual(await service.resolvePhotoTarget(login), { accountName: login, path: null });
     list = [user, { ...user, userIdentifier: 'i:0#.w|ORG\\sro2' }];
+    assert.deepEqual(await service.resolvePhotoTarget('Sam Robin'), {
+      accountName: login,
+      path: null,
+    });
+    assert.equal(requests.length, 3);
+    assert.equal(requests.at(-1).searchParams.get('@v'), "'" + login + "'");
+    list = [];
     assert.equal(await service.resolvePhotoTarget('Sam Robin'), null);
-    assert.equal(requests.length, 2);
+    assert.equal(requests.length, 3);
   });
 });
 
