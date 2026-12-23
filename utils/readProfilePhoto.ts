@@ -37,10 +37,11 @@ export async function readProfilePhoto(
   legacy: PhotoTarget,
   size: string,
   directoryConfigured: boolean,
-  graph?: (upn?: string) => Promise<PhotoResult | null>
+  graph?: (upn?: string) => Promise<PhotoResult | null>,
+  subject: 'project' | 'self' = 'project'
 ): Promise<PhotoResult> {
   let reason: Failure = 'not-found';
-  const target = person ? await service.resolvePhotoTarget(person) : legacy;
+  const target = person ? await service.resolvePhotoTarget(person, false, subject) : legacy;
   if (!target) return { image: null, reason: 'no-unique-account' };
   let upn = target.upn;
   let silhouette = false;
@@ -83,7 +84,7 @@ export async function readProfilePhoto(
   if (person && directoryConfigured && target.accountName) {
     // Keep the verified account, even when the site and directory have different
     // profile permissions. Never guess a second person with a similar name.
-    const source = await service.resolvePhotoTarget(target.accountName, true);
+    const source = await service.resolvePhotoTarget(target.accountName, true, subject);
     if (source) {
       upn ||= source.upn;
       image = await read({ ...source, path: source.path || target.path }, true);

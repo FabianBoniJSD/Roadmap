@@ -1,5 +1,6 @@
 import type { Project, TeamMember } from '@/types';
 import { prefixBasePath } from './nextBasePath';
+import { photoAccountPriority, preferredPhotoAccounts } from './photoAccounts';
 
 export function normalizePersonName(name: string) {
   const parts = name
@@ -56,15 +57,32 @@ export function normalizeTeamMembers(value: unknown): TeamMember[] {
 
 type DirectoryEntry = { name: string; userIdentifier?: string; email?: string };
 
-export function firstTeamPhotoAccount(name: string, people: DirectoryEntry[]) {
+// Some directory providers return a short login alongside the work address.
+// Rank by that username, but still require a qualified account for the request.
+export function projectDirectoryLogin({ userIdentifier, email }: DirectoryEntry) {
+  const account = directoryAccount(userIdentifier, email);
+  const key = userIdentifier?.trim();
+  return account && key && /^[\w.-]+$/.test(key) ? key : account;
+}
+
+export function projectDirectoryOptions<T extends DirectoryEntry>(people: T[]) {
+  return preferredPhotoAccounts(people, projectDirectoryLogin, (person) =>
+    normalizePersonName(person.name).toLowerCase()
+  );
+}
+
+export function teamPhotoAccount(name: string, people: DirectoryEntry[]) {
   const key = normalizePersonName(name).toLowerCase();
   if (!key || isPhotoPlaceholder(key)) return null;
-  for (const person of people) {
-    if (normalizePersonName(person.name).toLowerCase() !== key) continue;
-    const account = directoryAccount(person.userIdentifier, person.email);
-    if (account) return account;
-  }
-  return null;
+  const matches = people.filter((person) => normalizePersonName(person.name).toLowerCase() === key);
+  const [chosen] = projectDirectoryOptions(matches);
+  return chosen ? directoryAccount(chosen.userIdentifier, chosen.email) : null;
+}
+
+function leadPhotoAccount(project: Project, name: string, singleLead: boolean) {
+  const saved = singleLead ? directoryAccount(project.projektleitungIdentifier) : undefined;
+  if (saved && photoAccountPriority(saved)) return saved;
+  return teamPhotoAccount(name, project.teamMembers ?? []) ?? undefined;
 }
 
 export function isPhotoPlaceholder(value: string) {
@@ -104,10 +122,7 @@ export function projectPeople(projects: Project[]) {
     const slug = project.photoInstanceSlug || '';
     const leads = names(project.projektleitung);
     for (const name of leads) {
-      const userIdentifier =
-        (leads.length === 1 && directoryAccount(project.projektleitungIdentifier)) ||
-        firstTeamPhotoAccount(name, project.teamMembers ?? []) ||
-        undefined;
+      const userIdentifier = leadPhotoAccount(project, name, leads.length === 1);
       const imageUrl =
         (leads.length === 1 && project.projektleitungImageUrl) ||
         personPhotoUrl(slug, name, userIdentifier);
@@ -133,11 +148,14 @@ export function projectPeople(projects: Project[]) {
 
 // Keep all photos in the viewer's instance, including mirrored projects.
 export function personPhotoUrl(slug: string, name: string, userIdentifier?: string) {
-  const person = directoryAccount(userIdentifier) || name?.trim();
+  const stored = directoryAccount(userIdentifier);
+  const person = photoAccountPriority(stored) ? stored : name?.trim();
+  const explicit = person && explicitAccount(person);
   if (
     !slug ||
     !person ||
     person.length > 255 ||
+    (explicit && !photoAccountPriority(explicit)) ||
     isPhotoPlaceholder(person) ||
     /[;\r\n]/.test(person)
   )
@@ -148,15 +166,12 @@ export function personPhotoUrl(slug: string, name: string, userIdentifier?: stri
 
 export function withProjectPhotos(project: Project, slug: string): Project {
   const lead = project.projektleitung?.trim();
-  const matchingAccount =
-    lead &&
-    (directoryAccount(project.projektleitungIdentifier) ||
-      firstTeamPhotoAccount(lead, project.teamMembers ?? []));
+  const matchingAccount = lead ? leadPhotoAccount(project, lead, true) : undefined;
   return {
     ...project,
     photoInstanceSlug: slug,
     projektleitungImageUrl:
-      project.projektleitungImageUrl || personPhotoUrl(slug, lead, matchingAccount || undefined),
+      project.projektleitungImageUrl || personPhotoUrl(slug, lead, matchingAccount),
     teamMembers: (project.teamMembers ?? []).map((member) => ({
       ...member,
       imageUrl: member.imageUrl || personPhotoUrl(slug, member.name, member.userIdentifier),

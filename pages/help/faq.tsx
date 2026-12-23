@@ -37,7 +37,7 @@ export default function FAQ() {
                 ],
                 [
                   'Warum haben manche Personen nur Initialen?',
-                  'Die Roadmap zeigt Initialen, wenn sie kein passendes Konto oder kein Foto findet. Bei mehreren gleich guten Treffern verwendet sie das erste passende Konto. Falls das Foto zur falschen Person gehört, kann die Projektverwaltung das richtige Konto im Projekt auswählen.',
+                  'Wenn ein passendes Konto oder ein Foto fehlt, zeigt die Roadmap Initialen. Die automatische Suche bevorzugt Konten mit «sp» am Anfang, danach andere reguläre Konten. Konten mit «u» am Anfang sind die letzte Wahl. Konten mit «ajd» scheiden aus. Bei einem falschen Foto kann die Projektverwaltung die Zuordnung prüfen.',
                 ],
                 [
                   'Warum sehe ich andere Projekte als mein Team?',

@@ -424,6 +424,7 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
           <div>
             <span className={styles.fieldName}>SharePoint-Konto</span>
             <SharePointUserPicker
+              projectAccounts
               instanceSlug={pickerInstanceSlug}
               placeholder="Projektleitung suchen …"
               onSelect={(person) => {
@@ -447,8 +448,8 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
             />
           ) : (
             <p className={styles.hint}>
-              Wähle das passende Konto über die Suche. Bei einem frei eingegebenen Namen verwendet
-              die Roadmap für das Foto den ersten von mehreren gleich guten Treffern.
+              Wähle das passende Konto über die Suche. Bei mehreren Konten für denselben Namen
+              bevorzugt die Roadmap Benutzernamen, die mit «sp» beginnen.
             </p>
           )}
         </div>
@@ -770,6 +771,7 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
           </summary>
           <div className={styles.stack}>
             <SharePointUserPicker
+              projectAccounts
               instanceSlug={pickerInstanceSlug}
               placeholder="Teammitglied suchen …"
               onSelect={handleAddTeamMember}

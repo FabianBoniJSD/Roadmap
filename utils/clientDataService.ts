@@ -22,7 +22,17 @@ import {
 } from '@/utils/sharePointPeoplePicker';
 import { buildGlobalSharePointPeoplePickerProxyUrl } from '@/utils/sharePointPeoplePickerSource';
 import { extractSharePointDigest } from '@/utils/sharePointOData';
-import { directoryAccount, explicitAccount, normalizePersonName } from '@/utils/projectPhotos';
+import {
+  directoryAccount,
+  explicitAccount,
+  normalizePersonName,
+  projectDirectoryLogin,
+} from '@/utils/projectPhotos';
+import {
+  photoAccountPriority,
+  preferredPhotoAccounts,
+  SP_PHOTO_PRIORITY,
+} from '@/utils/photoAccounts';
 import { directoryMail, findPhotoAccount, type PhotoProfile } from '@/utils/photoDirectory';
 import { directoryPhotoUrl, sharePointPicturePath } from '@/utils/sharePointPhotos';
 import { assertCategoryUnused } from '@/utils/categoryUsage';
@@ -2911,7 +2921,8 @@ class ClientDataService {
 
   async resolvePhotoTarget(
     person: string,
-    directory = false
+    directory = false,
+    subject: 'project' | 'self' = 'project'
   ): Promise<{ accountName: string; path: string | null; upn?: string } | null> {
     const profiles = new Map<string, Promise<PhotoProfile | null>>();
     const profile = (account: string) => {
@@ -2922,36 +2933,53 @@ class ClientDataService {
     const entry = explicit
       ? null
       : await findPhotoAccount(person, (q) => this.searchUsers(q), profile);
-    const login = explicit || entry?.account;
+    let login = explicit || entry?.account;
     if (!login) return null;
 
-    const isMail = login.includes('@') && !login.includes('|');
-    const siteLogin =
-      isMail && !directory ? await this.resolveSiteUserLoginNameByEmail(login) : null;
-    // Older team entries have only an email. A person may be known to the
-    // directory without being a member of this particular SharePoint web.
-    let directoryLogin: string | undefined;
-    if (isMail && !siteLogin && !directory) {
-      const results = await this.searchUsers(login).catch(() => []);
-      const email = login.toLowerCase();
-      for (const person of results) {
-        if (person.email?.trim().toLowerCase() !== email) continue;
-        directoryLogin = directoryAccount(person.userIdentifier);
-        if (directoryLogin) break;
+    let upn = entry?.email;
+    if (!directory && login.includes('@') && !login.includes('|')) {
+      // Older records can store just an email. The local site's account can
+      // be a secondary login, so also check exact matches in the directory.
+      const email = directoryMail(login);
+      if (!email) return null;
+      const siteLogin = await this.resolveSiteUserLoginNameByEmail(login);
+      const matches = siteLogin ? [siteLogin] : [];
+      if (
+        !siteLogin ||
+        (subject === 'project' && photoAccountPriority(siteLogin) < SP_PHOTO_PRIORITY)
+      ) {
+        const results = await this.searchUsers(login).catch(() => []);
+        for (const person of results) {
+          if (directoryMail(person.email) !== email) continue;
+          const identifier =
+            subject === 'project'
+              ? projectDirectoryLogin(person)
+              : directoryAccount(person.userIdentifier);
+          if (identifier) matches.push(identifier);
+        }
+      }
+      if (matches.length) {
+        const [chosen] =
+          subject === 'self' ? matches : preferredPhotoAccounts(matches, (account) => account);
+        if (!chosen) return null;
+        login = subject === 'self' ? chosen : directoryAccount(chosen) || email;
+        upn = email;
       }
     }
+    if (subject === 'project' && !photoAccountPriority(login)) return null;
+    const isMail = login.includes('@') && !login.includes('|');
     const accounts = new Set([
-      ...(siteLogin ? [siteLogin] : []),
-      ...(directoryLogin ? [directoryLogin] : []),
       ...(!login.includes('|') && login.includes('\\') ? ['i:0#.w|' + login] : []),
       ...(isMail ? ['i:0#.f|membership|' + login] : []),
       login,
     ]);
-    let fallback = siteLogin || directoryLogin || login;
-    let upn = entry?.email || (siteLogin || directoryLogin ? directoryMail(login) : undefined);
+    let fallback = login;
     for (const account of accounts) {
       const resolved = await profile(account);
       if (!resolved) continue;
+      // Do not retry the original email with the photo handler if SharePoint
+      // just identified it as an excluded account.
+      if (subject === 'project' && !photoAccountPriority(resolved.accountName)) return null;
       fallback = resolved.accountName;
       upn = resolved.upn || resolved.workEmail || upn;
       // Once the directory has identified this account, retrying a different

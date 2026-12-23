@@ -327,12 +327,17 @@ vorab genehmigt sein; sie wird nicht explizit als Scope in dieser Login-URL ange
 
 ## Profilbilder
 
-Nach der Instanzprüfung liest `/api/user-photo` Bilder aus SharePoint. Ein ausdrücklich
-ausgewähltes Konto hat Vorrang. Fehlt die Zuordnung für die Projektleitung, sucht die Roadmap
-zunächst im Projektteam. Dort zählt der erste Eintrag mit gleichem Namen und hinterlegtem Konto.
-Lässt sich bei der Verzeichnissuche kein eindeutiges Hauptkonto bestimmen, verwendet die Roadmap
-für das Foto den ersten passenden Treffer in der Reihenfolge der SharePoint-Suche. Diese Auswahl
-verändert weder die gespeicherten Projektdaten noch die Zugriffsrechte.
+Nach der Instanzprüfung liest `/api/user-photo` Bilder aus SharePoint. Ein gültiges, ausdrücklich
+ausgewähltes Konto hat Vorrang. Fehlt es bei der Projektleitung, prüft die Roadmap zunächst
+gleichnamige Teammitglieder und sucht danach im Verzeichnis.
+
+Die automatische Fotoauswahl und die Personensuche im Projekt bevorzugen bei mehreren Treffern
+Benutzernamen mit `sp` am Anfang. Danach folgen andere reguläre Konten. Ein Konto mit `u` am
+Anfang kommt nur zum Zug, wenn kein reguläres Konto verfügbar ist. Konten mit `ajd` am Anfang
+scheiden immer aus. Für den Vergleich entfallen der Claims-Präfix und die Domäne. Gross- und
+Kleinschreibung spielen keine Rolle. Bleibt ein Gleichstand, zählt der erste passende Treffer
+in der Reihenfolge von SharePoint. Gespeicherte Projektdaten, das eigene Profilbild und die
+Vergabe von Zugriffsrechten bleiben unverändert.
 
 Bei fehlenden Fotos oder einem bekannten Standardbild kann die Route das Bild desselben Kontos
 über Microsoft Graph abrufen. Sie verwendet die beim Login bereits erteilte delegierte

@@ -14,6 +14,7 @@ export type SharePointUserOption = {
 
 type SharePointUserPickerProps = {
   instanceSlug?: string | null;
+  projectAccounts?: boolean;
   disabled?: boolean;
   placeholder?: string;
   onSelect: (user: SharePointUserOption) => void;
@@ -23,6 +24,7 @@ type SharePointUserPickerProps = {
 
 const SharePointUserPicker: React.FC<SharePointUserPickerProps> = ({
   instanceSlug,
+  projectAccounts = false,
   disabled = false,
   placeholder = 'Person suchen …',
   onSelect,
@@ -79,6 +81,7 @@ const SharePointUserPicker: React.FC<SharePointUserPickerProps> = ({
         setError(null);
         const params = new URLSearchParams({ query: query.trim() });
         if (instanceSlug) params.set('roadmapInstance', instanceSlug);
+        if (projectAccounts) params.set('purpose', 'project');
         const resp = await fetch(buildInstanceAwareUrl(`/api/sharepoint-user-search?${params}`), {
           credentials: 'same-origin',
           headers: { Accept: 'application/json' },
@@ -114,7 +117,7 @@ const SharePointUserPicker: React.FC<SharePointUserPickerProps> = ({
       }
       request?.cancel();
     };
-  }, [canSearch, instanceSlug, query]);
+  }, [canSearch, instanceSlug, projectAccounts, query]);
 
   return (
     <div

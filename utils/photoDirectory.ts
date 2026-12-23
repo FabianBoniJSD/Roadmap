@@ -1,4 +1,11 @@
-import { directoryAccount, isPhotoPlaceholder, normalizePersonName } from './projectPhotos';
+import {
+  directoryAccount,
+  isPhotoPlaceholder,
+  normalizePersonName,
+  projectDirectoryLogin,
+  projectDirectoryOptions,
+} from './projectPhotos';
+import { photoAccountPriority } from './photoAccounts';
 
 type Entry = { name: string; userIdentifier?: string; email?: string };
 type Candidate = { account: string; email?: string };
@@ -38,8 +45,8 @@ function matchesWorkAddress(name: string, entry: Entry) {
   );
 }
 
-// Prefer an identifiable primary account. If several accounts still match,
-// use the first in picker order for this photo only, even if it has no image.
+// Only compare logins for the same person. Within the preferred group, keep
+// an identifiable primary account, otherwise use the first in picker order.
 export async function findPhotoAccount(
   person: string,
   search: (name: string) => Promise<Entry[]>,
@@ -62,9 +69,12 @@ export async function findPhotoAccount(
     // Inexact suggestions can include unrelated people. Confirm the account
     // against the full name or its published work address before using it.
     if (results.length >= 20) return null;
-    for (const row of results) {
+    const suggestions = results
+      .map((row) => ({ row, priority: photoAccountPriority(projectDirectoryLogin(row)) }))
+      .sort((a, b) => b.priority - a.priority);
+    for (const { row, priority } of suggestions) {
       const account = directoryAccount(row.userIdentifier, row.email);
-      if (!account) continue;
+      if (!account || !priority) continue;
       const email = directoryMail(row.email);
       const addressMatches = matchesWorkAddress(key, row);
       if (results.length > 1 && !addressMatches) continue;
@@ -80,7 +90,7 @@ export async function findPhotoAccount(
   }
 
   const candidates = new Map<string, Candidate>();
-  for (const row of exact) {
+  for (const row of projectDirectoryOptions(exact)) {
     const account = directoryAccount(row.userIdentifier, row.email);
     if (!account) continue;
     const email = directoryMail(row.email);

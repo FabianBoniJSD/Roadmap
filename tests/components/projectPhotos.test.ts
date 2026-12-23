@@ -3,7 +3,7 @@ import test from 'node:test';
 import { getSampleProjects } from '../../utils/sampleInstanceData';
 import {
   explicitAccount,
-  firstTeamPhotoAccount,
+  teamPhotoAccount,
   normalizeTeamMembers,
   normalizePersonName,
   projectPeople,
@@ -24,15 +24,15 @@ test('resolve known identifiers without assuming the company mail domain or shor
   assert.equal(normalizePersonName(' Müller,  Mia  Julia '), 'Mia Julia Müller');
   const user = { name: 'Müller, Mia Julia', userIdentifier: 'ORG\\mmu' };
   const other = { name: 'Mia Julia Müller', userIdentifier: 'ORG\\mmu2' };
-  assert.equal(firstTeamPhotoAccount('Mia Julia Müller', [user, user]), user.userIdentifier);
-  assert.equal(firstTeamPhotoAccount('Mia Julia Müller', [other, user]), other.userIdentifier);
+  assert.equal(teamPhotoAccount('Mia Julia Müller', [user, user]), user.userIdentifier);
+  assert.equal(teamPhotoAccount('Mia Julia Müller', [other, user]), other.userIdentifier);
   assert.equal(
-    firstTeamPhotoAccount('Mia Julia Müller', [{ name: user.name }, user, other]),
+    teamPhotoAccount('Mia Julia Müller', [{ name: user.name }, user, other]),
     user.userIdentifier
   );
-  assert.equal(firstTeamPhotoAccount('Mia Müller', [user]), null);
+  assert.equal(teamPhotoAccount('Mia Müller', [user]), null);
   assert.equal(
-    firstTeamPhotoAccount('JULIA O’NEIL', [{ name: 'Julia O’Neil', email: 'jul@example.org' }]),
+    teamPhotoAccount('JULIA O’NEIL', [{ name: 'Julia O’Neil', email: 'jul@example.org' }]),
     'jul@example.org'
   );
 });

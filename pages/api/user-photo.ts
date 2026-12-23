@@ -97,7 +97,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
               { path, accountName: account },
               size,
               directoryConfigured,
-              session.source === 'entra' ? (upn) => readGraphPhoto(sessionId, self, upn) : undefined
+              session.source === 'entra'
+                ? (upn) => readGraphPhoto(sessionId, self, upn)
+                : undefined,
+              self ? 'self' : 'project'
             )
           )
         )

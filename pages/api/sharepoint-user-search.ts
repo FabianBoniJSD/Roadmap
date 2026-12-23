@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { requireUserSession } from '@/utils/apiAuth';
 import { clientDataService } from '@/utils/clientDataService';
+import { projectDirectoryOptions } from '@/utils/projectPhotos';
 import { getInstanceConfigFromRequest } from '@/utils/instanceConfig';
 import { isAdminSessionAllowedForInstance } from '@/utils/instanceAccessServer';
 import type { RoadmapInstanceConfig } from '@/types/roadmapInstance';
@@ -34,7 +35,11 @@ const pickStoredValue = (input: {
   return input.displayName.trim().toLowerCase();
 };
 
-const mapToOption = (entry: Record<string, unknown>): SharePointUserOption | null => {
+const mapToOption = (entry: {
+  name: string;
+  email?: string;
+  userIdentifier?: string;
+}): SharePointUserOption | null => {
   const displayName = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : '';
   const email = typeof entry.email === 'string' && entry.email.trim() ? entry.email.trim() : null;
   const loginName =
@@ -106,16 +111,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       clientDataService.searchUsers(query)
     );
 
-    return res.status(200).json({
-      users: Array.from(
-        new Map(
-          users
-            .map((entry) => mapToOption(entry as unknown as Record<string, unknown>))
-            .filter((entry): entry is SharePointUserOption => Boolean(entry))
-            .map((entry) => [entry.key, entry])
-        ).values()
-      ).slice(0, 20),
-    });
+    const forProject = req.query.purpose === 'project';
+    const options = new Map<string, SharePointUserOption>();
+    for (const entry of forProject ? projectDirectoryOptions(users) : users) {
+      const option = mapToOption(entry);
+      // A shared email can occur on two equally ranked logins. Keep the first
+      // for projects without changing the existing access-management picker.
+      if (!option || (forProject && options.has(option.key))) continue;
+      options.set(option.key, option);
+    }
+    return res.status(200).json({ users: Array.from(options.values()).slice(0, 20) });
   } catch (error) {
     console.error('[sharepoint-user-search] failed to search users', {
       instance: instance.slug,

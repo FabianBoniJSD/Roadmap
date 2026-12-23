@@ -78,10 +78,11 @@ export default function ProjekteVerwalten() {
                 Person das passende Konto und die Rolle und speichere das Projekt.
               </p>
               <p>
-                Ohne gespeicherte Zuordnung sucht die Roadmap nach dem Namen. Bleiben mehrere
-                passende Konten übrig, verwendet sie für das Foto den ersten Treffer. Du kannst
-                diese Auswahl jederzeit durch eine eigene Kontowahl ersetzen. Fehlt das Bild in
-                SharePoint, prüft die Roadmap nach der Microsoft-Anmeldung auch Microsoft 365.
+                Bei mehreren Konten zum gleichen Namen bevorzugt die Suche Benutzernamen mit «sp» am
+                Anfang. Danach folgen andere reguläre Konten. Ein Konto mit «u» am Anfang erscheint
+                nur, wenn es kein besser passendes Konto gibt. Konten mit «ajd» am Anfang bleiben
+                ausgeblendet. Die gleiche Reihenfolge gilt für die automatische Fotoauswahl. Bei
+                Gleichstand zählt der erste passende Treffer.
               </p>
               <p>
                 Zum dauerhaften Speichern der Verknüpfungen braucht die Instanz die aktuellen
