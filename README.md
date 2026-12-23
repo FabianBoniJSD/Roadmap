@@ -95,6 +95,8 @@ The seed creates the `sample` instance, sample feedback including one completed 
 
 ## Release notes
 
+- The first visit to a visible roadmap opens the introduction with playback on demand. The browser remembers the film ID per app base path across sign-in and instance changes. If local storage is unavailable, the marker lasts for the tab session or, with all storage blocked, the current page. The embedded practice roadmap skips the introduction. **Film ansehen** in the project overview footer reopens the player.
+
 - Signed-in users open **Was ist neu?** at `/release-notes` to see published changes across all instances. The date is the rollout day in Switzerland. Search includes versions, titles, years and change text.
 - Database superadmins can open **Updates verwalten** at `/admin/release-notes`. Save drafts, enter one change per line under **Neu**, **Verbessert** or **Behoben**, confirm the rollout date, preview and publish. Drafts can have a future date. Publication requires a date no later than today in Europe/Zurich.
 - Editing published text keeps the original notification timestamp. Withdrawing hides a note and turns it back into a draft. Only drafts can be deleted. Concurrent edits are checked using a revision number.

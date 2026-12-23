@@ -553,6 +553,75 @@ dialog.filmDialog {
   background: black;
 }
 
+dialog.filmDialog:has(.introPlayer) {
+  --intro-height: max(160px, 100dvh - 222px);
+  max-width: max(380px, calc(var(--intro-height) * 16 / 9 + 48px));
+}
+
+.introPlayer {
+  position: relative;
+  container-type: inline-size;
+  max-width: calc(var(--intro-height) * 16 / 9);
+  margin-inline: auto;
+}
+
+.introPlayer video {
+  max-height: var(--intro-height);
+}
+
+@media (max-height: 500px) {
+  dialog.filmDialog:has(.introPlayer) {
+    --intro-height: max(144px, 100dvh - 170px);
+  }
+
+  .filmDialog:has(.introPlayer) > section > header {
+    padding-block: 4px;
+  }
+
+  .filmDialog:has(.introPlayer) > section > div {
+    padding-block: 8px;
+  }
+}
+
+.playFilm {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--ds-radius-sm);
+}
+
+.playFilm span {
+  position: absolute;
+  left: 6.5%;
+  bottom: 11%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.75em 1.25em;
+  border-radius: var(--ds-radius-pill);
+  background: white;
+  color: #101010;
+  font-size: clamp(12px, 2.6cqi, 16px);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.playFilm:hover span {
+  background: #e8e8e8;
+}
+
+@container (max-width: 310px) {
+  .playFilm span {
+    bottom: 9%;
+    gap: 0.4em;
+    padding: 0.65em 0.85em;
+  }
+}
+
+.playFilm:focus-visible {
+  outline: 2px solid var(--ds-text-strong);
+  outline-offset: 3px;
+}
+
 .filmMeta {
   display: flex;
   align-items: center;

@@ -30,6 +30,7 @@ import {
   type RoadmapView,
 } from '@/utils/roadmapView';
 import RoadmapYearNavigation from './RoadmapYearNavigation';
+import RoadmapIntro from './RoadmapIntro';
 import CategorySidebar from './CategorySidebar';
 import SearchField from './SearchField';
 import RoadmapFilters, { ActiveFilters } from './RoadmapFilters';
@@ -409,6 +410,7 @@ const Roadmap: React.FC<RoadmapProps> = ({
         />
       </div>
 
+      {!embedded && <RoadmapIntro />}
       {previewProject && (
         <PreviewDialog project={previewProject} onClose={() => setPreviewProject(null)} />
       )}

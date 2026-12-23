@@ -66,6 +66,8 @@ const nextConfig = {
         {
           source: '/',
           destination: resolvedBasePath,
+          // This redirect already includes the prefix. Keep the app root reachable.
+          basePath: false,
           permanent: false,
         },
       ];

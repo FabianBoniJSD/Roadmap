@@ -1,29 +1,41 @@
 import { useState } from 'react';
 import Link from 'next/link';
-import { FiArrowRight, FiArrowUpRight, FiCompass, FiInfo, FiMessageSquare } from 'react-icons/fi';
+import {
+  FiArrowRight,
+  FiArrowUpRight,
+  FiCompass,
+  FiFilm,
+  FiInfo,
+  FiMessageSquare,
+} from 'react-icons/fi';
 import RoadmapDialog from './RoadmapDialog';
+import ReleaseFilmDialog from './ReleaseFilmDialog';
 import { HelpArt } from './help/HelpArt';
 import styles from './RoadmapAbout.module.css';
 
 export default function RoadmapAbout({ authenticated = false }: { authenticated?: boolean }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<'about' | 'film' | null>(null);
   return (
     <>
       <footer className="dashboard-footer">
         <div className={styles.links}>
-          <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          <button type="button" aria-haspopup="dialog" onClick={() => setOpen('about')}>
             <FiInfo aria-hidden="true" /> Über die Roadmap
           </button>
           <Link href="/help/erste-schritte">
             <FiCompass aria-hidden="true" /> Erste Schritte
           </Link>
+          <button type="button" aria-haspopup="dialog" onClick={() => setOpen('film')}>
+            <FiFilm aria-hidden="true" /> Film ansehen
+          </button>
         </div>
         <span>JSDoIT Roadmap Center</span>
       </footer>
-      {open && (
+      {open === 'film' && <ReleaseFilmDialog onClose={() => setOpen(null)} />}
+      {open === 'about' && (
         <RoadmapDialog
           title="Über die Roadmap"
-          onClose={() => setOpen(false)}
+          onClose={() => setOpen(null)}
           footer={
             <>
               <Link href="/feedback" className="plain-action">
