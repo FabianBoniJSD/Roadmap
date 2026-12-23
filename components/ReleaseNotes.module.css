@@ -267,7 +267,7 @@
   position: relative;
 }
 
-.body li + li::before {
+.body li::before {
   content: '';
   position: absolute;
   top: 0.68em;
