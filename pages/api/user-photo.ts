@@ -7,6 +7,11 @@ import type { RoadmapInstanceConfig } from '@/types/roadmapInstance';
 import { directoryAccount } from '@/utils/projectPhotos';
 import { sharePointPicturePath } from '@/utils/sharePointPhotos';
 import { readProfilePhoto } from '@/utils/readProfilePhoto';
+import { readGraphPhoto } from '@/utils/graphPhoto';
+
+// A person can appear simultaneously on the timeline, a tile and a tooltip.
+// Share one live lookup only after the session and instance checks for each request.
+const pending = new Map<string, ReturnType<typeof readProfilePhoto>>();
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -80,15 +85,35 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     process.env.SP_PEOPLE_PICKER_INSTANCE_SLUG?.trim()
   );
   try {
-    const { image, reason } = await clientDataService.withRequestHeaders(requestHeaders, () =>
-      clientDataService.withInstance(slug, () =>
-        readProfilePhoto(person, { path, accountName: account }, size, directoryConfigured)
-      )
-    );
+    const sessionId = String(session.jti);
+    const key = JSON.stringify([sessionId, slug, self, person, size, path, account]);
+    let request = pending.get(key);
+    if (!request) {
+      request = clientDataService
+        .withRequestHeaders(requestHeaders, () =>
+          clientDataService.withInstance(slug, () =>
+            readProfilePhoto(
+              person,
+              { path, accountName: account },
+              size,
+              directoryConfigured,
+              session.source === 'entra' ? (upn) => readGraphPhoto(sessionId, self, upn) : undefined
+            )
+          )
+        )
+        .finally(() => pending.delete(key));
+      pending.set(key, request);
+    }
+    const { image, reason, source } = await request;
     if (!image) {
       res.setHeader('X-Roadmap-Photo-Status', reason);
+      if (reason === 'not-found' || reason === 'no-unique-account') {
+        res.setHeader('Cache-Control', 'private, max-age=90');
+        return res.status(204).end();
+      }
       return res.status(reason === 'unavailable' ? 502 : 404).end();
     }
+    res.setHeader('X-Roadmap-Photo-Status', source);
     res.setHeader('Content-Type', image.type);
     res.setHeader('Cache-Control', 'private, max-age=300');
     return res.status(200).send(image.bytes);

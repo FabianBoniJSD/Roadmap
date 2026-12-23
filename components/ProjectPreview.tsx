@@ -7,6 +7,7 @@ import { ProjectProgress } from './CompactProjectCard';
 import { projectPeople } from '@/utils/projectPhotos';
 import ProjectPeople from './ProjectPeople';
 import RoadmapDialog from './RoadmapDialog';
+import ProjectBriefButton from './ProjectBriefButton';
 
 export type HoveredProject = {
   project: Project;
@@ -52,15 +53,13 @@ function Summary({
         </div>
       )}
       {people.length > 0 && (
-        <div>
+        <div className="preview-team-section">
           <strong>Team</strong>
           <div className="preview-team">
             <ProjectPeople project={project} preview={preview} />
             <p>
               {people
-                .map((p) =>
-                  detailed && p.name === project.projektleitung ? p.name + ' (Leitung)' : p.name
-                )
+                .map((p) => (detailed && p.isLead ? p.name + ' (Leitung)' : p.name))
                 .join(', ')}
             </p>
           </div>
@@ -158,7 +157,8 @@ export function PreviewDialog({
       onClose={onClose}
       footer={
         <>
-          <span>Vorschau mit Beispieldaten</span>
+          <p className="preview-disclaimer">Vorschau mit Beispieldaten</p>
+          <ProjectBriefButton project={project} preview />
           <button type="button" className="pill-button is-primary" onClick={onClose}>
             {closeLabel}
           </button>

@@ -22,14 +22,11 @@ import {
 } from '@/utils/sharePointPeoplePicker';
 import { buildGlobalSharePointPeoplePickerProxyUrl } from '@/utils/sharePointPeoplePickerSource';
 import { extractSharePointDigest } from '@/utils/sharePointOData';
-import {
-  directoryAccount,
-  explicitAccount,
-  normalizePersonName,
-  uniquePhotoAccount,
-} from '@/utils/projectPhotos';
+import { directoryAccount, explicitAccount, normalizePersonName } from '@/utils/projectPhotos';
+import { directoryMail, findPhotoAccount, type PhotoProfile } from '@/utils/photoDirectory';
 import { directoryPhotoUrl, sharePointPicturePath } from '@/utils/sharePointPhotos';
 import { assertCategoryUnused } from '@/utils/categoryUsage';
+import { projectState } from '@/utils/projectProgress';
 
 type NodeRequireFn = typeof require;
 type AsyncLocalStorageCtor = new <T>() => AsyncLocalStorage<T>;
@@ -1348,7 +1345,7 @@ class ClientDataService {
             ? String(item.EndQuarter).replace(/(Q[1-4])\s+20\d{2}/, '$1')
             : '',
         description: item.Description || '',
-        status: String(item.Status || 'planned').toLowerCase() as any,
+        ...projectState(item.Status, item.Fortschritt),
         ProjectFields: projectFields,
         badges,
         mirrorTargetInstanceSlugs,
@@ -1358,7 +1355,6 @@ class ClientDataService {
           : {}),
         bisher: item.Bisher || '',
         zukunft: item.Zukunft || '',
-        fortschritt: Number(item.Fortschritt || 0),
         geplante_umsetzung: item.GeplantUmsetzung || '',
         budget: item.Budget || '',
         startDate:
@@ -1654,7 +1650,7 @@ class ClientDataService {
       startQuarter: item.StartQuarter,
       endQuarter: item.EndQuarter,
       description: item.Description || '',
-      status: (item.Status?.toLowerCase?.() || 'planned') as any,
+      ...projectState(item.Status, item.Fortschritt),
       ProjectFields: projectFields,
       badges,
       mirrorTargetInstanceSlugs,
@@ -1666,7 +1662,6 @@ class ClientDataService {
       teamMembers: teamMembers,
       bisher: item.Bisher || '',
       zukunft: item.Zukunft || '',
-      fortschritt: item.Fortschritt || 0,
       geplante_umsetzung: item.GeplantUmsetzung || '',
       budget: item.Budget || '',
       startDate: item.StartDate || '',
@@ -1774,6 +1769,10 @@ class ClientDataService {
           ? projectData.mirrorTargetInstanceSlugs
           : existingProject.mirrorTargetInstanceSlugs;
       const projectFieldsValue = this.serializeStringList(projectFieldsSource);
+      const state = projectState(
+        projectData.status || existingProject.status,
+        projectData.fortschritt ?? existingProject.fortschritt
+      );
 
       // Create a clean request body with all fields included
       const body: any = {
@@ -1783,14 +1782,11 @@ class ClientDataService {
         StartQuarter: projectData.startQuarter || existingProject.startQuarter || '',
         EndQuarter: projectData.endQuarter || existingProject.endQuarter || '',
         Description: projectData.description || existingProject.description || '',
-        Status: projectData.status || existingProject.status || 'planned',
+        Status: state.status,
         Projektleitung: projectData.projektleitung ?? existingProject.projektleitung ?? '',
         Bisher: projectData.bisher ?? existingProject.bisher ?? '',
         Zukunft: projectData.zukunft ?? existingProject.zukunft ?? '',
-        Fortschritt:
-          typeof projectData.fortschritt === 'number'
-            ? projectData.fortschritt
-            : existingProject.fortschritt || 0,
+        Fortschritt: state.fortschritt,
         GeplantUmsetzung:
           projectData.geplante_umsetzung ?? existingProject.geplante_umsetzung ?? '',
         Budget: projectData.budget ?? existingProject.budget ?? '',
@@ -1897,6 +1893,7 @@ class ClientDataService {
       const updatedProject: Project = {
         ...existingProject,
         ...projectData,
+        ...state,
         id,
         projectType: ((body as any).ProjectType ||
           (projectData as any).projectType ||
@@ -2676,7 +2673,7 @@ class ClientDataService {
       const itemType = await this.getListMetadata(resolvedProjects);
 
       // Clone project to avoid modifying the original
-      const projectData = { ...project };
+      const projectData = { ...project, ...projectState(project.status, project.fortschritt) };
 
       // Store links separately
       const links = projectData.links || [];
@@ -2875,17 +2872,57 @@ class ClientDataService {
     }
   }
 
-  // TEAM MEMBERS OPERATIONS
-  // The project lists store free-text names. Only use an exact, unique
-  // directory match unless a real account is already supplied.
+  private async readPhotoProfile(
+    account: string,
+    directory: boolean
+  ): Promise<PhotoProfile | null> {
+    const encoded = encodeURIComponent("'" + escapeODataStringLiteral(account) + "'");
+    const url =
+      this.getWebUrl() +
+      '/_api/SP.UserProfiles.PeopleManager/GetPropertiesFor(accountName=@v)?@v=' +
+      encoded;
+    try {
+      const response = await this.spFetch(directory ? directoryPhotoUrl(url) : url, {
+        headers: { Accept: 'application/json;odata=verbose' },
+        credentials: 'same-origin',
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        return null;
+      }
+      const data = await response.json();
+      const property = (name: string) => this.extractUserProfilePropertyValue(data, name);
+      const accountName = this.extractResolvedUserAccountName(data);
+      const path = sharePointPicturePath(this.extractResolvedUserPictureUrl(data));
+      if (!accountName && !path) return null;
+      return {
+        accountName: accountName || account,
+        path,
+        fullName: [property('FirstName'), property('LastName')].filter(Boolean).join(' '),
+        upn: directoryMail(property('SPS-UserPrincipalName')),
+        workEmail: directoryMail(property('WorkEmail') || property('Email')),
+        hidden: property('SPS-HideFromAddressLists')?.toLowerCase() === 'true',
+      };
+    } catch {
+      // The photo handler can still work if profile properties are restricted.
+      return null;
+    }
+  }
+
   async resolvePhotoTarget(
     person: string,
     directory = false
-  ): Promise<{ accountName: string; path: string | null } | null> {
-    const name = normalizePersonName(person);
-    const login = directory
-      ? person
-      : explicitAccount(person) || uniquePhotoAccount(name, await this.searchUsers(name));
+  ): Promise<{ accountName: string; path: string | null; upn?: string } | null> {
+    const profiles = new Map<string, Promise<PhotoProfile | null>>();
+    const profile = (account: string) => {
+      if (!profiles.has(account)) profiles.set(account, this.readPhotoProfile(account, directory));
+      return profiles.get(account)!;
+    };
+    const explicit = directory ? person : explicitAccount(person);
+    const entry = explicit
+      ? null
+      : await findPhotoAccount(person, (q) => this.searchUsers(q), profile);
+    const login = explicit || entry?.account;
     if (!login) return null;
 
     const isMail = login.includes('@') && !login.includes('|');
@@ -2910,31 +2947,18 @@ class ClientDataService {
       login,
     ]);
     let fallback = siteLogin || directoryLogin || login;
+    let upn = entry?.email || (siteLogin || directoryLogin ? directoryMail(login) : undefined);
     for (const account of accounts) {
-      const encoded = encodeURIComponent("'" + escapeODataStringLiteral(account) + "'");
-      const url =
-        this.getWebUrl() +
-        '/_api/SP.UserProfiles.PeopleManager/GetPropertiesFor(accountName=@v)?@v=' +
-        encoded;
-      try {
-        const response = await this.spFetch(directory ? directoryPhotoUrl(url) : url, {
-          headers: { Accept: 'application/json;odata=verbose' },
-          credentials: 'same-origin',
-        });
-        if (!response.ok) {
-          await response.body?.cancel();
-          continue;
-        }
-        const profile = await response.json();
-        const accountName = this.extractResolvedUserAccountName(profile) || account;
-        const path = sharePointPicturePath(this.extractResolvedUserPictureUrl(profile));
-        if (path) return { path, accountName };
-        fallback = accountName;
-      } catch {
-        // The photo handler can still work if profile properties are restricted.
-      }
+      const resolved = await profile(account);
+      if (!resolved) continue;
+      fallback = resolved.accountName;
+      upn = resolved.upn || resolved.workEmail || upn;
+      // Once the directory has identified this account, retrying a different
+      // spelling of the same login cannot supply a missing directory picture.
+      if (resolved.path || (directory && (resolved.upn || resolved.workEmail)))
+        return { path: resolved.path, accountName: fallback, ...(upn && { upn }) };
     }
-    return { accountName: fallback, path: null };
+    return { accountName: fallback, path: null, ...(upn && { upn }) };
   }
 
   async getTeamMembersForProject(projectId: string): Promise<TeamMember[]> {

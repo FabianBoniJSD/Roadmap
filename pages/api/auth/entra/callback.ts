@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'crypto';
+import { rememberPhotoGrant } from '@/utils/graphPhoto';
 import prisma from '@/lib/prisma';
 import {
   exchangeCodeForTokens,
@@ -258,6 +259,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         },
       }),
     ]);
+
+    const expiresIn = Number((tokens.raw as { expires_in?: unknown })?.expires_in);
+    rememberPhotoGrant(sessionId, tokens.accessToken, Math.min(expiresIn, sessionTtlSeconds));
 
     res.setHeader('Set-Cookie', [
       ...clearCookies,

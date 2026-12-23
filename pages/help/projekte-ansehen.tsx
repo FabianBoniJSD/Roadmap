@@ -70,6 +70,10 @@ export default function ProjekteAnsehen() {
                   'Projektdetails',
                   'Öffne ein Projekt, um Meilensteine, Zuständigkeiten und Dokumente zu sehen. Der Pfeil links über dem Projekttitel führt zur gleichen Auswahl zurück. In der Vorschau schliesst du das Fenster mit Escape.',
                 ],
+                [
+                  'Projektsteckbrief herunterladen',
+                  'Öffne ein Projekt und wähle «Projektsteckbrief (PDF)». Das PDF enthält den aktuellen Stand, Termine, Budget und Team. Verknüpfte Dokumente bleiben in der Roadmap und erfordern die bisherigen Zugriffsrechte.',
+                ],
               ]}
             />
           ),

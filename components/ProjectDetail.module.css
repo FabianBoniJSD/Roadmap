@@ -248,3 +248,16 @@
     font-size: 12px;
   }
 }
+@container detail (max-width:430px) {
+  .actions {
+    width: 100%;
+  }
+  .actions :global(.pill-button) {
+    flex: 1 0 auto;
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .actions:has(> :nth-child(3)) :global(.project-brief-button) {
+    flex-basis: 100%;
+  }
+}

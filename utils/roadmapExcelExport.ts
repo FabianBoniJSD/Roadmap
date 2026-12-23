@@ -1,6 +1,7 @@
 import type { Category, Project } from '../types';
 import { normalizeCategoryId, UNCATEGORIZED_ID } from './categoryUtils';
 import { getRichTextPlainText } from './richText';
+import { projectProgress } from './projectProgress';
 
 const STATUS_LABELS: Record<Project['status'], string> = {
   planned: 'Geplant',
@@ -95,7 +96,7 @@ export const createRoadmapExcelRows = (
     project.projectType === 'short' ? 'Kurzzeitprojekt' : 'Langzeitprojekt',
     STATUS_LABELS[project.status] || project.status || '',
     getPhaseLabel(project.projektphase),
-    Number.isFinite(project.fortschritt) ? Number(project.fortschritt) : 0,
+    projectProgress(project) ?? 0,
     asExcelDate(project.startDate),
     asExcelDate(project.endDate),
     project.startQuarter || '',

@@ -68,29 +68,62 @@ export function uniquePhotoAccount(name: string, people: DirectoryEntry[]) {
   return matches.size === 1 ? Array.from(matches.values())[0] : null;
 }
 
-type ProjectPerson = Pick<TeamMember, 'name' | 'imageUrl' | 'userIdentifier'>;
+export function isPhotoPlaceholder(value: string) {
+  return /^(?:t\.?\s*b\.?\s*d\.?|tba|test|offen|vakant|unbekannt|n\/a|k\.?\s*a\.?|[-–—?]+)$/i.test(
+    value.trim()
+  );
+}
+
+type ProjectPerson = Pick<TeamMember, 'name' | 'imageUrl' | 'userIdentifier' | 'role'> & {
+  isLead?: boolean;
+};
 
 // The project lead is a text field and may also have a directory entry in the team.
 // Keep distinct logins with the same display name, without counting the lead twice.
 export function projectPeople(projects: Project[]) {
   const byName = new Map<string, Map<string, ProjectPerson>>();
   function add(person: ProjectPerson) {
-    if (!person.name?.trim()) return;
     const key = normalizePersonName(person.name).toLowerCase();
     const account = person.userIdentifier?.trim().toLowerCase() || '';
     const entries = byName.get(key) ?? new Map<string, ProjectPerson>();
     if (account) entries.delete('');
     else if (entries.size && !entries.has('')) return;
-    if (!entries.get(account)?.imageUrl) entries.set(account, person);
+    const existing = entries.get(account);
+    if (!existing) entries.set(account, person);
+    else if (!existing.imageUrl && person.imageUrl)
+      entries.set(account, { ...existing, imageUrl: person.imageUrl });
     byName.set(key, entries);
   }
+  // Split legacy free-text lists for display only. Never apply one stored
+  // account or image to all the people in a field.
+  const names = (raw?: string) =>
+    (raw || '')
+      .split(/[;\r\n]+/)
+      .map((name) => name.trim())
+      .filter(Boolean);
   for (const project of projects) {
-    add({
-      name: project.projektleitung,
-      userIdentifier: directoryAccount(project.projektleitungIdentifier),
-      imageUrl: project.projektleitungImageUrl,
-    });
-    project.teamMembers?.forEach(add);
+    const slug = project.photoInstanceSlug || '';
+    const leads = names(project.projektleitung);
+    for (const name of leads) {
+      const userIdentifier =
+        (leads.length === 1 && directoryAccount(project.projektleitungIdentifier)) ||
+        uniquePhotoAccount(name, project.teamMembers ?? []) ||
+        undefined;
+      const imageUrl =
+        (leads.length === 1 && project.projektleitungImageUrl) ||
+        personPhotoUrl(slug, name, userIdentifier);
+      add({ name, role: 'Projektleitung', isLead: true, userIdentifier, imageUrl });
+    }
+    for (const member of project.teamMembers ?? []) {
+      const entries = names(member.name);
+      for (const name of entries) {
+        add(
+          entries.length === 1
+            ? { ...member, name }
+            : { name, role: member.role, imageUrl: personPhotoUrl(slug, name) }
+        );
+      }
+    }
   }
   return Array.from(byName.values()).flatMap((entries) => Array.from(entries.values()));
 }
@@ -98,7 +131,14 @@ export function projectPeople(projects: Project[]) {
 // Keep all photos in the viewer's instance, including mirrored projects.
 export function personPhotoUrl(slug: string, name: string, userIdentifier?: string) {
   const person = directoryAccount(userIdentifier) || name?.trim();
-  if (!slug || !person) return null;
+  if (
+    !slug ||
+    !person ||
+    person.length > 255 ||
+    isPhotoPlaceholder(person) ||
+    /[;\r\n]/.test(person)
+  )
+    return null;
   const query = new URLSearchParams({ person, roadmapInstance: slug });
   return prefixBasePath('/api/user-photo') + '?' + query.toString();
 }
@@ -111,6 +151,7 @@ export function withProjectPhotos(project: Project, slug: string): Project {
       uniquePhotoAccount(lead, project.teamMembers ?? []));
   return {
     ...project,
+    photoInstanceSlug: slug,
     projektleitungImageUrl:
       project.projektleitungImageUrl || personPhotoUrl(slug, lead, matchingAccount || undefined),
     teamMembers: (project.teamMembers ?? []).map((member) => ({

@@ -1,5 +1,7 @@
 import type { Project } from '@/types';
 import { projectPeople } from './projectPhotos';
+import { projectProgress } from './projectProgress';
+export { projectProgress };
 
 export const scales = {
   quarters: 'Quartale',
@@ -40,9 +42,6 @@ export const phaseLabels: Record<string, string> = {
   einführung: 'Einführung',
   abschluss: 'Abschluss',
 };
-
-export const projectProgress = ({ fortschritt }: Project) =>
-  Number.isFinite(fortschritt) ? Math.max(0, Math.min(100, fortschritt)) : null;
 
 // The date part of a SharePoint ISO value denotes the calendar day. In particular,
 // 23:59:59Z on the last day of a quarter must not move a bar into the next one.

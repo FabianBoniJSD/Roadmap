@@ -2,6 +2,7 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import { withActivityAudit } from '@/utils/auditLog';
 import { clientDataService } from '@/utils/clientDataService';
 import { normalizeTeamMembers, withProjectPhotos } from '@/utils/projectPhotos';
+import { projectState } from '@/utils/projectProgress';
 import { requireUserSession } from '@/utils/apiAuth';
 import {
   isAdminSessionAllowedForInstance,
@@ -142,10 +143,7 @@ const mapMinimalSharePointItem = (item: Record<string, unknown>): Project => {
     startQuarter,
     endQuarter,
     description: typeof item.Description === 'string' ? item.Description : '',
-    status:
-      typeof item.Status === 'string' && item.Status.trim()
-        ? (String(item.Status).toLowerCase() as Project['status'])
-        : 'planned',
+    ...projectState(item.Status, item.Fortschritt),
     ProjectFields: [],
     badges:
       typeof item.Badges === 'string'
@@ -161,7 +159,6 @@ const mapMinimalSharePointItem = (item: Record<string, unknown>): Project => {
     teamMembers: [],
     bisher: typeof item.Bisher === 'string' ? item.Bisher : '',
     zukunft: typeof item.Zukunft === 'string' ? item.Zukunft : '',
-    fortschritt: Number(item.Fortschritt || 0),
     geplante_umsetzung: typeof item.GeplantUmsetzung === 'string' ? item.GeplantUmsetzung : '',
     budget: typeof item.Budget === 'string' ? item.Budget : '',
     startDate:

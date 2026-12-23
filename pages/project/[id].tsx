@@ -16,7 +16,9 @@ import RichTextContent from '@/components/RichTextContent';
 import SiteHeader from '@/components/SiteHeader';
 import type { Project } from '@/types';
 import { Portrait } from '@/components/ProjectPeople';
+import { projectPeople } from '@/utils/projectPhotos';
 import { ProjectProgress } from '@/components/CompactProjectCard';
+import ProjectBriefButton from '@/components/ProjectBriefButton';
 import { formatProjectDate, statusLabels, phaseLabels } from '@/utils/roadmapTimeline';
 import { normalizePhase, parseRoadmapView, roadmapViewQuery } from '@/utils/roadmapView';
 import styles from '@/components/ProjectDetail.module.css';
@@ -257,18 +259,7 @@ const ProjectDetailPage: FC<{ accessDenied?: boolean }> = ({ accessDenied }) => 
   const projectFields = sanitizeProjectFields(project.ProjectFields);
   const title = project.title || 'Unbenanntes Projekt';
   const phase = normalizePhase(project.projektphase);
-  const people = [
-    ...(project.projektleitung
-      ? [
-          {
-            name: project.projektleitung,
-            role: 'Projektleitung',
-            imageUrl: project.projektleitungImageUrl,
-          },
-        ]
-      : []),
-    ...(project.teamMembers || []),
-  ];
+  const people = projectPeople([project]);
 
   return (
     <PageShell title={title}>
@@ -278,6 +269,10 @@ const ProjectDetailPage: FC<{ accessDenied?: boolean }> = ({ accessDenied }) => 
           {fromAdmin ? 'Zum Adminbereich' : fromOverview ? 'Zur Projektübersicht' : 'Zur Roadmap'}
         </Link>
         <div className={styles.actions}>
+          <ProjectBriefButton
+            project={{ ...project, ProjectFields: projectFields }}
+            attachments={attachments}
+          />
           {!project.isReadOnlyMirror && (
             <a className="pill-button" href="#anhange">
               <FiPaperclip aria-hidden="true" />

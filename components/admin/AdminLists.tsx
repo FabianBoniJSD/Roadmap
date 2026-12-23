@@ -1,4 +1,5 @@
 import { Portrait } from '@/components/ProjectPeople';
+import { projectProgress } from '@/utils/projectProgress';
 import { FiArrowUpRight, FiEdit3, FiFolder, FiSearch, FiTrash2 } from 'react-icons/fi';
 import type { Category, Project } from '@/types';
 import {
@@ -176,9 +177,7 @@ export function AdminProjects({
               const id = encodeURIComponent(project.id);
               const name = project.title || 'Projekt ' + project.id;
               const open = () => navigate(mirror ? '/project/' + id : '/admin/projects/edit/' + id);
-              const progress = Number.isFinite(project.fortschritt)
-                ? Math.min(100, Math.max(0, Math.round(project.fortschritt)))
-                : null;
+              const progress = projectProgress(project);
               return (
                 <tr key={project.id}>
                   <th scope="row" className={styles.identity}>

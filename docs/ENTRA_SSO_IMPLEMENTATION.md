@@ -325,6 +325,22 @@ Die Anwendung fordert beim Authorize-Aufruf nur `openid profile email User.Read`
 Gruppenabruf erforderliche zusaetzliche delegierte Berechtigung muss daher in der App-Registrierung
 vorab genehmigt sein; sie wird nicht explizit als Scope in dieser Login-URL angefordert.
 
+## Profilbilder
+
+Nach der Instanzprüfung liest `/api/user-photo` Bilder aus SharePoint. Bei fehlenden Fotos
+oder einem bekannten Standardbild kann die Route das Bild des eindeutig zugeordneten Kontos
+über Microsoft Graph abrufen. Sie verwendet die beim Login bereits erteilte delegierte
+Berechtigung `User.Read` für [Profilbilder](https://learn.microsoft.com/en-us/graph/api/profilephoto-get?view=graph-rest-1.0).
+Der Browser erhält weder das Graph-Token noch eine externe Bild-URL.
+
+`utils/graphPhoto.ts` hält das Access-Token ausschliesslich im Arbeitsspeicher des
+Node-Prozesses, getrennt nach der validierten Sitzungs-ID. Die Gültigkeit endet 30 Sekunden
+vor Ablauf des Tokens oder der App-Sitzung, spätestens nach zwei Stunden. Logout und eine
+401-Antwort von Graph löschen die Zuordnung. Es gibt keinen Refresh und keine Speicherung in
+der Datenbank. Nach einem Neustart oder Ablauf steht diese zusätzliche Bildquelle ab der
+nächsten Microsoft-Anmeldung zur Verfügung. Bei mehreren Prozessen müsste der Load Balancer
+Anfragen derselben Sitzung an denselben Prozess leiten.
+
 ## Logout und Session-Ende
 
 `logout()` in [`utils/auth.ts`](../utils/auth.ts) sendet ein Same-Origin-POST an die serverseitige

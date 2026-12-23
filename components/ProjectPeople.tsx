@@ -2,6 +2,7 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import type { Project } from '@/types';
 import { normalizePersonName, projectPeople } from '@/utils/projectPhotos';
+import { ADMIN_SESSION_CHANGED_EVENT } from '@/utils/auth';
 
 // Only the public example uses fictional portraits. A real person without an
 // image always gets initials, including when a SharePoint photo cannot load.
@@ -22,6 +23,15 @@ const portraits = [
 
 type Person = { name: string; imageUrl?: string | null };
 
+// Empty image responses are not reliably cached by browsers. Avoid repeating
+// the same failed lookup whenever a tooltip mounts. Never store image data.
+const missingPhotos = new Map<string, number>();
+
+function recordMissing(url: string) {
+  if (missingPhotos.size >= 256) missingPhotos.delete(missingPhotos.keys().next().value);
+  missingPhotos.set(url, Date.now() + 90_000);
+}
+
 export function Portrait({
   person,
   preview = false,
@@ -31,14 +41,25 @@ export function Portrait({
   preview?: boolean;
   onAvailability?: (available: boolean) => void;
 }) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(() => {
+    const url = person.imageUrl;
+    return url && missingPhotos.get(url) > Date.now() ? url : null;
+  });
   useEffect(() => {
     if (!failedUrl || failedUrl !== person.imageUrl) return;
+    onAvailability?.(false);
     // Retry after recovering connectivity. A missing photo must not cause a retry loop.
-    const retry = () => setFailedUrl(null);
+    const retry = () => {
+      missingPhotos.delete(failedUrl);
+      setFailedUrl(null);
+    };
     window.addEventListener('online', retry, { once: true });
-    return () => window.removeEventListener('online', retry);
-  }, [failedUrl, person.imageUrl]);
+    window.addEventListener(ADMIN_SESSION_CHANGED_EVENT, retry, { once: true });
+    return () => {
+      window.removeEventListener('online', retry);
+      window.removeEventListener(ADMIN_SESSION_CHANGED_EVENT, retry);
+    };
+  }, [failedUrl, person.imageUrl, onAvailability]);
   const cell = preview ? portraits.indexOf(person.name) : -1;
   if (cell >= 0) {
     return (
@@ -59,10 +80,13 @@ export function Portrait({
         alt=""
         width={40}
         height={40}
-        onLoad={onAvailability ? () => onAvailability(true) : undefined}
+        onLoad={() => {
+          missingPhotos.delete(person.imageUrl);
+          onAvailability?.(true);
+        }}
         onError={() => {
+          recordMissing(person.imageUrl);
           setFailedUrl(person.imageUrl ?? null);
-          onAvailability?.(false);
         }}
       />
     );

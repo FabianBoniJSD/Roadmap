@@ -41,17 +41,18 @@ function AccountPreview({
   const [available, setAvailable] = useState<boolean | null>(null);
   const account = directoryAccount(identifier);
   const label = account?.replace(/^i:0#\.(?:w\||f\|membership\|)/i, '');
-  const imageUrl = account && slug ? personPhotoUrl(slug, name, account) : null;
+  const imageUrl = slug ? personPhotoUrl(slug, name, account) : null;
   return (
     <div className={styles.account}>
       <span aria-hidden="true">
         <Portrait person={{ name, imageUrl }} onAvailability={setAvailable} />
       </span>
       <div>
-        {lead ? 'Ausgewähltes Konto' : name}
+        {lead && account ? 'Ausgewähltes Konto' : name}
         <p className={styles.hint}>
-          {label || 'Ohne Kontoverknüpfung'}
-          {available === false && ' · Kein Foto verfügbar'}
+          {label || (available ? 'Über den Namen zugeordnet' : 'Ohne Kontoverknüpfung')}
+          {available === false &&
+            (account ? ' · Kein Foto verfügbar' : ' · Konto über die Suche auswählen')}
         </p>
       </div>
     </div>
@@ -152,7 +153,9 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
   const [zukunft, setZukunft] = useState(
     normalizeRichTextEditorValue(initialProject?.zukunft || '')
   );
-  const [progress, setProgress] = useState(String(initialProject?.fortschritt ?? 0));
+  const [manualProgress, setProgress] = useState(String(initialProject?.fortschritt ?? 0));
+  const completed = status === 'completed';
+  const progress = completed ? '100' : manualProgress;
   const [geplantUmsetzung, setGeplantUmsetzung] = useState(
     initialProject?.geplante_umsetzung || ''
   );
@@ -433,7 +436,8 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
           </div>
         </div>
         <div role="status">
-          {leadIdentifier ? (
+          {leadIdentifier ||
+          (projektleitung.trim() && projektleitung === initialProject?.projektleitung) ? (
             <AccountPreview
               key={leadIdentifier}
               lead
@@ -633,11 +637,20 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
               min={0}
               max={100}
               step="any"
-              required
+              required={!completed}
+              readOnly={completed}
               value={progress}
               onChange={(event) => setProgress(event.target.value)}
               {...feedback('fortschritt')}
+              aria-describedby={
+                completed ? 'progress-note' : feedback('fortschritt')['aria-describedby']
+              }
             />
+            {completed && (
+              <p id="progress-note" className={styles.hint}>
+                Abgeschlossene Projekte haben automatisch 100 % Fortschritt.
+              </p>
+            )}
             <Problem message={errors.fortschritt} field="fortschritt" />
           </div>
         </div>

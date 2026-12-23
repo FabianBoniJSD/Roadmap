@@ -20,6 +20,8 @@ export interface Project {
   projektleitung: string;
   projektleitungIdentifier?: string;
   projektleitungImageUrl?: string | null;
+  /** Viewer scope for legacy entries containing several names in a single field. */
+  photoInstanceSlug?: string;
   teamMembers?: TeamMember[];
   bisher: string;
   zukunft: string;

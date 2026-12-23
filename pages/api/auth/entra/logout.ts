@@ -4,6 +4,7 @@ import { buildSetCookie, shouldUseSecureCookies } from '@roadmap/entra-sso/next'
 import { resolveNextBasePath } from '@/utils/entraSso';
 import { isSafeCookieRequest } from '@/utils/sessionSecurity';
 import { decodeAdminSessionFromHeaders } from '@/utils/apiAuth';
+import { forgetPhotoGrant } from '@/utils/graphPhoto';
 import prisma from '@/lib/prisma';
 
 const COOKIE_ADMIN_TOKEN = 'roadmap-admin-token';
@@ -36,6 +37,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     cookie: req.headers.cookie,
   });
   if (session && typeof session.jti === 'string') {
+    forgetPhotoGrant(session.jti);
     try {
       await prisma.authSession.updateMany({
         where: { id: session.jti, revokedAt: null },

@@ -73,9 +73,14 @@ export default function ProjekteVerwalten() {
                 wird die Verknüpfung gelöst.
               </p>
               <p>
-                Weitere Personen fügst du unter «Team-Mitglieder» hinzu. Wähle für jede Person die
-                Rolle und speichere das Projekt. Bei fehlendem Foto oder einer mehrdeutigen
-                Zuordnung erscheinen Initialen.
+                Weitere Personen fügst du unter «Team-Mitglieder» hinzu. Wenn mehrere Personen
+                gleich heissen, prüfe die E-Mail-Adresse in den Suchergebnissen. Wähle für jede
+                Person das passende Konto und die Rolle und speichere das Projekt.
+              </p>
+              <p>
+                Bei älteren Einträgen sucht die Roadmap nach dem Namen. Fehlt in SharePoint ein
+                Foto, prüft sie nach der Microsoft-Anmeldung auch Microsoft 365. Bei uneindeutigen
+                Namen oder fehlenden Fotos siehst du die Initialen.
               </p>
               <p>
                 Zum dauerhaften Speichern der Verknüpfungen braucht die Instanz die aktuellen
@@ -102,7 +107,7 @@ export default function ProjekteVerwalten() {
                 ],
                 [
                   'Abschliessen',
-                  'Setze regulär beendete Projekte auf «Abgeschlossen» und den Fortschritt auf 100 %. So bleibt der Verlauf sichtbar.',
+                  'Setze regulär beendete Projekte auf «Abgeschlossen». Der Fortschritt steigt automatisch auf 100 %. So bleibt der Verlauf sichtbar.',
                 ],
                 [
                   'Löschen',

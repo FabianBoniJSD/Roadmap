@@ -1,7 +1,7 @@
 import type { ParsedUrlQuery } from 'querystring';
 import type { Project } from '@/types';
 import { getRichTextPlainText } from './richText';
-import { scales, type TimelineScale, monthSpan } from './roadmapTimeline';
+import { scales, type TimelineScale, monthSpan, projectProgress } from './roadmapTimeline';
 
 export const progressLabels = {
   all: 'Alle',
@@ -150,7 +150,7 @@ export function matchesProject(project: Project, view: RoadmapView, now: number)
   if (view.ptype.length && !view.ptype.includes((project.projectType || 'long').toLowerCase()))
     return false;
   if (view.lead.length && !view.lead.includes(project.projektleitung?.trim())) return false;
-  if (view.progress !== 'all' && view.progress !== progressBucket(project.fortschritt))
+  if (view.progress !== 'all' && view.progress !== progressBucket(projectProgress(project) ?? 0))
     return false;
   if (!containsAny(project.badges, view.badges) || !containsAny(project.ProjectFields, view.tags))
     return false;
