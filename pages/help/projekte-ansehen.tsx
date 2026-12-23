@@ -76,7 +76,7 @@ export default function ProjekteAnsehen() {
                 ],
                 [
                   'Teamfotos',
-                  'Wenn SharePoint kein Foto liefert, wähle unter «Team» die Option «Mit Microsoft anmelden». Danach öffnet sich dasselbe Projekt und die Roadmap sucht auch in Microsoft 365. Bei mehreren passenden Konten bevorzugt sie Benutzernamen, die mit «sp» beginnen. Ohne Foto siehst du die Initialen.',
+                  'Die Roadmap lädt verfügbare Teamfotos automatisch aus SharePoint oder Microsoft 365. Bei mehreren passenden Konten bevorzugt sie Benutzernamen, die mit «sp» beginnen. Ohne Foto siehst du die Initialen.',
                 ],
                 [
                   'Projektsteckbrief herunterladen',

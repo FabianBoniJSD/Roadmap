@@ -1,11 +1,11 @@
 import { prefixBasePath } from './nextBasePath';
 
-type PhotoStatus = 'sign-in' | 'denied' | 'retry' | 'missing';
+type PhotoStatus = 'denied' | 'retry' | 'missing';
 export type TeamPhoto =
   { status: 'ready'; src: string } | { status: PhotoStatus | 'loading'; src?: never };
 
-// An <img> cannot distinguish an absent picture from an expired Microsoft
-// grant. Read the response once and use that same image for the portrait.
+// Read the response once to distinguish transient failures from missing photos.
+// A missing or expired photo grant leaves the initials in place.
 async function readPhoto(url: string, signal: AbortSignal): Promise<Blob | PhotoStatus> {
   const response = await fetch(url, {
     headers: { Accept: 'image/*' },
@@ -14,7 +14,6 @@ async function readPhoto(url: string, signal: AbortSignal): Promise<Blob | Photo
     signal,
   });
   const status = response.headers.get('X-Roadmap-Photo-Status');
-  if (status === 'microsoft-sign-in' || response.status === 401) return 'sign-in';
   if (status === 'microsoft-denied') return 'denied';
   if (status === 'microsoft-unavailable' || response.status === 429 || response.status >= 500)
     return 'retry';

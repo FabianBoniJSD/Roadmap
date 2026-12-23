@@ -355,12 +355,12 @@ Anfragen derselben Sitzung an denselben Prozess leiten.
 In den Projektdetails wertet die Teamansicht pro Person den Antwortheader
 `X-Roadmap-Photo-Status` aus. Für die folgenden Statuswerte liefert die Route HTTP 204.
 
-| Status                           | Verhalten in der Teamansicht                                                                                                                                        |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `microsoft-sign-in`              | Die Roadmap-Sitzung ist gültig, aber die Graph-Berechtigung fehlt oder ist abgelaufen. «Mit Microsoft anmelden» führt nach der Anmeldung zum selben Projekt zurück. |
-| `microsoft-denied`               | Microsoft verweigert den Zugriff. Die Ansicht zeigt einen Hinweis ohne erneute Anmeldeaufforderung.                                                                 |
-| `microsoft-unavailable`          | «Erneut versuchen» lädt nur die vorübergehend fehlgeschlagenen Bilder neu.                                                                                          |
-| `not-found`, `no-unique-account` | Ohne Foto oder passendes Konto bleiben die Initialen sichtbar. Die Projektverwaltung kann das gewünschte SharePoint-Konto auswählen.                                |
+| Status                           | Verhalten in der Teamansicht                                                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `microsoft-sign-in`              | Fehlt die Graph-Berechtigung oder ist sie abgelaufen, zeigt die Teamansicht die Initialen ohne Anmeldeaufforderung.                  |
+| `microsoft-denied`               | Microsoft verweigert den Zugriff. Die Ansicht zeigt einen Hinweis ohne erneute Anmeldeaufforderung.                                  |
+| `microsoft-unavailable`          | «Erneut versuchen» lädt nur die vorübergehend fehlgeschlagenen Bilder neu.                                                           |
+| `not-found`, `no-unique-account` | Ohne Foto oder passendes Konto bleiben die Initialen sichtbar. Die Projektverwaltung kann das gewünschte SharePoint-Konto auswählen. |
 
 Die Route erlaubt für die drei Microsoft-Statuswerte keine Zwischenspeicherung. Die
 Teamansicht lädt bis zu vier Bilder gleichzeitig und verwirft die Bild-URLs beim

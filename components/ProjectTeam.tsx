@@ -1,9 +1,7 @@
-import { useRouter } from 'next/router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FiLogIn, FiRefreshCw } from 'react-icons/fi';
+import { FiRefreshCw } from 'react-icons/fi';
 import type { Project } from '@/types';
-import { buildInstanceAwareUrl, getCurrentBrowserInstanceSlug } from '@/utils/auth';
-import { prefixBasePath } from '@/utils/nextBasePath';
+import { getCurrentBrowserInstanceSlug } from '@/utils/auth';
 import { projectPeople } from '@/utils/projectPhotos';
 import { getSampleProjectById } from '@/utils/sampleInstanceData';
 import { loadTeamPhotos, type TeamPhoto } from '@/utils/teamPhotos';
@@ -17,7 +15,6 @@ export default function ProjectTeam({
   project: Project;
   instanceSlug: string;
 }) {
-  const router = useRouter();
   const preview = Boolean(getSampleProjectById(project.id));
   const people = useMemo(
     () =>
@@ -44,7 +41,6 @@ export default function ProjectTeam({
 
   if (!people.length) return <p>Keine Teammitglieder eingetragen.</p>;
   const statuses = Object.values(photos).map((photo) => photo.status);
-  const returnUrl = prefixBasePath(router.asPath);
   return (
     <>
       <ul className={styles.team}>
@@ -62,19 +58,7 @@ export default function ProjectTeam({
           );
         })}
       </ul>
-      {statuses.includes('sign-in') ? (
-        <div className={styles.teamHint} role="status">
-          <p>Melde dich erneut an, um weitere Teamfotos aus Microsoft 365 zu laden.</p>
-          <a
-            className="pill-button"
-            href={buildInstanceAwareUrl(
-              '/api/auth/entra/login?returnUrl=' + encodeURIComponent(returnUrl)
-            )}
-          >
-            <FiLogIn aria-hidden="true" /> Mit Microsoft anmelden
-          </a>
-        </div>
-      ) : statuses.includes('retry') ? (
+      {statuses.includes('retry') ? (
         <div className={styles.teamHint} role="status">
           <p>Einige Teamfotos konnten nicht geladen werden.</p>
           <button type="button" className="pill-button" onClick={() => retry.current?.()}>

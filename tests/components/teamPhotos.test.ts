@@ -14,7 +14,7 @@ const absent = (reason: string) =>
     headers: { 'X-Roadmap-Photo-Status': reason },
   });
 
-test('project photos and sign-in return targets keep a reverse proxy subdirectory exactly once', async (t) => {
+test('project and photo URLs keep a reverse proxy subdirectory exactly once', async (t) => {
   const original = { ...process.env };
   t.after(() => {
     for (const key of ['NEXT_PUBLIC_DEPLOYMENT_ENV', 'NEXT_PUBLIC_BASE_PATH_PROD']) {
@@ -38,7 +38,7 @@ test('project photos and sign-in return targets keep a reverse proxy subdirector
   );
   await setImmediate();
   assert.deepEqual(requested, ['/portfolio/api/user-photo?person=Person+1&roadmapInstance=team']);
-  assert.deepEqual(results, [{ status: 'sign-in' }]);
+  assert.deepEqual(results, [{ status: 'missing' }]);
   loader.dispose();
 });
 
@@ -87,7 +87,7 @@ test('a failed first photo never hides later members and retry only reloads tran
   );
 });
 
-test('only an expired grant or session offers login, and a network error can be retried', async (t) => {
+test('expired photo access leaves initials and only temporary failures can be retried', async (t) => {
   const results = new Map<string, TeamPhoto>();
   const responses = [
     absent('microsoft-sign-in'),
@@ -107,8 +107,12 @@ test('only an expired grant or session offers login, and a network error can be 
   await setImmediate();
   assert.deepEqual(
     urls.map((path) => results.get(path)?.status),
-    ['sign-in', 'denied', 'sign-in', 'missing', 'retry', 'missing', 'retry']
+    ['missing', 'denied', 'missing', 'missing', 'retry', 'missing', 'retry']
   );
+  results.clear();
+  loader.retry();
+  await setImmediate();
+  assert.deepEqual([...results.keys()], [url(4), url(6)]);
   loader.dispose();
 });
 
