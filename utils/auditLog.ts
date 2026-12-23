@@ -137,9 +137,12 @@ const inferEventFromRequest = (
       ? possibleId
       : null;
   let action = `${entityType}.${verb}`;
+  // The preview receives draft text via POST to keep it out of URLs. It only reads data.
+  if (resourceSegment === 'admin' && possibleId === 'release-mail-preview') return null;
   if (resourceSegment === 'admin' && possibleId === 'release-notes') {
+    const patchAction = req.body?.intent === 'retry-mail' ? 'mail_retried' : 'withdrawn';
     return {
-      action: `release_note.${method === 'PATCH' ? 'withdrawn' : verb}`,
+      action: `release_note.${method === 'PATCH' ? patchAction : verb}`,
       entityType: 'release_note',
       visibility: 'admin',
     };

@@ -5,14 +5,16 @@ import styles from './ReleaseNotes.module.css';
 const symbols = { added: FiPlus, changed: FiTrendingUp, fixed: FiCheck };
 
 export default function ReleaseArticle({
+  id,
   entry,
   unread = false,
 }: {
+  id?: string;
   entry: ReleaseDetails;
   unread?: boolean;
 }) {
   return (
-    <article className={styles.article}>
+    <article id={id} className={styles.article}>
       <div className={styles.date}>
         {entry.releasedOn ? (
           <time dateTime={entry.releasedOn}>{formatReleaseDate(entry.releasedOn)}</time>

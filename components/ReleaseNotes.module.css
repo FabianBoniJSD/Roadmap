@@ -149,6 +149,7 @@
 }
 
 .article {
+  scroll-margin-top: 28px;
   --date-width: clamp(155px, 18cqi, 230px);
   position: relative;
   display: grid;
@@ -322,6 +323,28 @@
   min-width: min(100%, 265px);
 }
 
+.delivery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+}
+
+.delivery svg {
+  flex: none;
+}
+
+.delivery span {
+  flex: 0 1 auto;
+  max-width: calc(100% - 28px);
+}
+
+.delivery :global(.plain-action) {
+  color: var(--ds-danger);
+  white-space: normal;
+  text-align: left;
+}
+
 .row :global(.pill-button) {
   background: var(--ds-bg-soft);
   border: 1px solid var(--ds-border-default);
@@ -396,6 +419,81 @@ button.danger {
 .preview > p {
   padding-bottom: 18px;
   border-bottom: 1px solid var(--ds-border-default);
+}
+
+.preview > p span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ds-warning);
+}
+
+.previewSwitch {
+  display: inline-flex;
+  gap: 3px;
+  background: var(--ds-bg-soft);
+  padding: 4px;
+  border-radius: var(--ds-radius-pill);
+  margin-bottom: 12px;
+}
+
+.previewSwitch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  min-height: 38px;
+  gap: 8px;
+  border-radius: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.previewSwitch button[aria-pressed='true'] {
+  background: var(--ds-text-strong);
+  color: var(--ds-text-inverse);
+}
+
+.previewSwitch button:disabled {
+  color: var(--ds-text-muted);
+}
+
+.mailPreview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 14px;
+  gap: 4px;
+}
+
+.mailPreview span {
+  font-size: 12px;
+  color: var(--ds-text-muted);
+}
+
+.mailPreview iframe {
+  width: 100%;
+  height: clamp(212px, 100dvh - 446px, 408px);
+  margin-top: 10px;
+  border: 1px solid var(--ds-border-subtle);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-bg-soft);
+}
+
+@media (max-width: 389px) {
+  .previewBack {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--ds-bg-soft);
+  }
+
+  .previewBack span {
+    display: none;
+  }
+
+  .previewBack svg {
+    width: 18px;
+    height: 18px;
+  }
 }
 
 @container (max-width: 680px) {

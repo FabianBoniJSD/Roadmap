@@ -93,18 +93,56 @@ model FeedbackVote {
 
 /// Global product updates. A null publishedAt keeps the entry in the editorial area.
 model ReleaseNote {
-  id          Int       @id @default(autoincrement())
-  title       String
-  version     String?
-  releasedOn  DateTime? @db.Date
-  added       String[]  @default([])
-  changed     String[]  @default([])
-  fixed       String[]  @default([])
-  publishedAt DateTime?
-  revision    Int       @default(1)
-  updatedAt   DateTime  @updatedAt
+  id               Int                   @id @default(autoincrement())
+  title            String
+  version          String?
+  releasedOn       DateTime?             @db.Date
+  added            String[]              @default([])
+  changed          String[]              @default([])
+  fixed            String[]              @default([])
+  publishedAt      DateTime?
+  firstPublishedAt DateTime?
+  creationKey      String?               @unique @db.Uuid
+  mailSnapshot     Json?
+  deliveries       ReleaseMailDelivery[]
+  revision         Int                   @default(1)
+  updatedAt        DateTime              @updatedAt
 
   @@index([publishedAt])
+}
+
+/// Verified account addresses survive session expiry. Aliases link existing access entries.
+model RoadmapAccount {
+  userKey   String   @id
+  email     String
+  givenName String?
+  aliases   String[] @default([])
+  updatedAt DateTime @updatedAt
+}
+
+enum ReleaseMailState {
+  queued
+  sending
+  sent
+  failed
+  uncertain
+  cancelled
+}
+
+/// One address per envelope. Clear it as soon as the relay accepts it.
+model ReleaseMailDelivery {
+  id        Int              @id @default(autoincrement())
+  releaseId Int
+  release   ReleaseNote      @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  recipient String?
+  givenName String?
+  state     ReleaseMailState @default(queued)
+  attempts  Int              @default(0)
+  retryAt   DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([releaseId, recipient])
+  @@index([state, retryAt])
 }
 
 /// Retired local-chat archive. No active chat route reads or writes this model.

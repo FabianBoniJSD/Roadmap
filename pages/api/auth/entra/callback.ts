@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'crypto';
 import { rememberPhotoGrant } from '@/utils/graphPhoto';
+import { rememberReleaseAccount } from '@/utils/releaseRecipients';
 import prisma from '@/lib/prisma';
 import {
   exchangeCodeForTokens,
@@ -220,34 +221,32 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const sessionTtlSeconds = getSessionTtlSeconds();
     const sessionId = randomUUID();
-    const appToken = jwt.sign(
-      {
-        username,
-        displayName,
-        isAdmin: false,
-        source: 'entra',
-        sessionVersion: getSessionVersion(),
-        groups: groupNames,
-        entra: {
-          id: me.id,
-          tenantId,
-          upn: me.userPrincipalName,
-          mail: me.mail,
-          department: resolvedDepartment,
-          onPremisesSamAccountName: me.onPremisesSamAccountName,
-          onPremisesDomainName: me.onPremisesDomainName,
-          onPremisesUserPrincipalName: me.onPremisesUserPrincipalName,
-        },
+    const session = {
+      username,
+      displayName,
+      isAdmin: false,
+      source: 'entra',
+      sessionVersion: getSessionVersion(),
+      groups: groupNames,
+      entra: {
+        id: me.id,
+        tenantId,
+        upn: me.userPrincipalName,
+        mail: me.mail,
+        givenName: me.givenName,
+        department: resolvedDepartment,
+        onPremisesSamAccountName: me.onPremisesSamAccountName,
+        onPremisesDomainName: me.onPremisesDomainName,
+        onPremisesUserPrincipalName: me.onPremisesUserPrincipalName,
       },
-      getJwtSecret(),
-      {
-        algorithm: 'HS256',
-        issuer: getSessionIssuer(),
-        audience: getSessionAudience(),
-        jwtid: sessionId,
-        expiresIn: sessionTtlSeconds,
-      }
-    );
+    };
+    const appToken = jwt.sign(session, getJwtSecret(), {
+      algorithm: 'HS256',
+      issuer: getSessionIssuer(),
+      audience: getSessionAudience(),
+      jwtid: sessionId,
+      expiresIn: sessionTtlSeconds,
+    });
 
     await prisma.$transaction([
       prisma.authSession.deleteMany({ where: { expiresAt: { lte: new Date() } } }),
@@ -260,6 +259,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }),
     ]);
 
+    await rememberReleaseAccount({ ...session, jti: sessionId }, true);
     const expiresIn = Number((tokens.raw as { expires_in?: unknown })?.expires_in);
     rememberPhotoGrant(sessionId, tokens.accessToken, Math.min(expiresIn, sessionTtlSeconds));
 

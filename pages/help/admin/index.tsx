@@ -63,11 +63,19 @@ export default function AdminHelp() {
                 ],
                 [
                   'Vorschau prüfen',
-                  'Wähle «Vorschau» und kontrolliere Datum und Inhalt. «Veröffentlichen» macht den Eintrag für alle angemeldeten Personen in allen Instanzen sichtbar. Vertrauliche Projektdaten gehören hier nicht hinein.',
+                  'Prüfe unter «Vorschau» die Roadmap, die E-Mail und die Empfängerzahl. Die Anrede verwendet den Vornamen aus dem Microsoft-Profil, wenn er bekannt ist. Lass vertrauliche Projektdaten weg.',
+                ],
+                [
+                  'Veröffentlichen und senden',
+                  'Das Update erscheint in allen Instanzen. Bei der ersten Veröffentlichung erhält jede bekannte Adresse eine eigene E-Mail. Konten ohne zugeordnete Adresse werden übersprungen.',
+                ],
+                [
+                  'Versand prüfen',
+                  'Unter dem Titel siehst du, wie viele E-Mails der Mailserver angenommen hat. Bei vorübergehenden Fehlern versucht die Roadmap es automatisch erneut. «Fehlgeschlagene erneut senden» berücksichtigt nur eindeutig fehlgeschlagene E-Mails.',
                 ],
                 [
                   'Korrigieren oder zurückziehen',
-                  'Eine Korrektur löst keinen neuen Hinweis aus. Mit «Zurückziehen» wird das Update wieder zu einem Entwurf.',
+                  'Eine Korrektur löst keinen neuen Hinweis aus. «Zurückziehen» stoppt ausstehende E-Mails und macht das Update wieder zum Entwurf. Beim erneuten Veröffentlichen gibt es keine zweite E-Mail.',
                 ],
               ]}
             />

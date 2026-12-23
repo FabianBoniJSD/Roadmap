@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { extractAdminSession } from '@/utils/apiAuth';
+import { rememberReleaseAccount } from '@/utils/releaseRecipients';
 import { isAdminSessionAllowedForInstance } from '@/utils/instanceAccessServer';
 import {
   isDbSuperAdminSession,
@@ -23,6 +24,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         .json({ authenticated: false, isAdmin: false, error: 'No token provided' });
     }
 
+    await rememberReleaseAccount(session);
     const requestHeaders = {
       authorization:
         typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined,

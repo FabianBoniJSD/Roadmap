@@ -176,11 +176,16 @@ test('withActivityAudit applies safe route classifications', async () => {
     }
   );
   await partial(request('POST', '/api/attachments/42'), response());
+  await audited(request('POST', '/api/admin/release-mail-preview'), response());
   assert.equal(writes.length, 0);
   await audited(request('POST', '/api/attachments'), response());
   await audited(request('POST', '/api/categories/reorder'), response());
   await audited(request('POST', '/api/feedback/12/vote'), response());
   await audited(request('DELETE', '/api/instance-admin-users'), response());
+  await audited(
+    { method: 'PATCH', url: '/api/admin/release-notes', body: { intent: 'retry-mail' } } as never,
+    response()
+  );
 
   assert.deepEqual(
     writes.map(({ action, entityType, visibility, instanceSlug }) => ({
@@ -213,6 +218,12 @@ test('withActivityAudit applies safe route classifications', async () => {
         entityType: 'instance-admin-user',
         visibility: 'admin',
         instanceSlug: 'sample',
+      },
+      {
+        action: 'release_note.mail_retried',
+        entityType: 'release_note',
+        visibility: 'admin',
+        instanceSlug: null,
       },
     ]
   );

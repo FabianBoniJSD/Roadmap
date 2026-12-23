@@ -305,6 +305,8 @@ jobs:
             'AuthSession',
             'AuditEvent',
             'ReleaseNote',
+            'RoadmapAccount',
+            'ReleaseMailDelivery',
           ];
 
           async function main() {
@@ -380,6 +382,8 @@ jobs:
             'AuthSession',
             'AuditEvent',
             'ReleaseNote',
+            'RoadmapAccount',
+            'ReleaseMailDelivery',
           ];
 
           async function main() {
@@ -465,6 +469,11 @@ jobs:
           done
           echo 'Roadmap failed its local readiness check.' >&2
           exit 1
+
+      - name: Check release SMTP connection without sending mail
+        env:
+          NODE_ENV: production
+        run: node --env-file=.env --import tsx scripts/smoke-test-release-smtp.ts
 
       - name: Verify SharePoint People Picker
         run: yarn smoke:people-picker

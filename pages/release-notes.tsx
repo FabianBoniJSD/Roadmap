@@ -72,6 +72,13 @@ export default function ReleaseNotesPage() {
     return () => document.removeEventListener('visibilitychange', visit);
   }, [feed]);
 
+  const selected = router.query.update;
+  useEffect(() => {
+    if (feed && typeof selected === 'string' && /^\d+$/.test(selected)) {
+      document.getElementById('update-' + selected)?.scrollIntoView({ block: 'start' });
+    }
+  }, [feed, selected]);
+
   const entries = feed?.items ?? [];
   const years = Array.from(new Set(entries.map((item) => item.releasedOn.slice(0, 4))));
   const results = entries.filter(
@@ -98,7 +105,8 @@ export default function ReleaseNotesPage() {
             onLogin={() =>
               window.location.assign(
                 buildInstanceAwareUrl(
-                  '/api/auth/entra/login?returnUrl=' + encodeURIComponent(router.asPath)
+                  '/api/auth/entra/login?returnUrl=' +
+                    encodeURIComponent(prefixBasePath(router.asPath))
                 )
               )
             }
@@ -174,6 +182,7 @@ export default function ReleaseNotesPage() {
                   {results.map((entry) => (
                     <ReleaseArticle
                       key={entry.id}
+                      id={'update-' + entry.id}
                       entry={entry}
                       unread={Boolean(seen && entry.publishedAt > seen)}
                     />

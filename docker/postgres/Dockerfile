@@ -12,3 +12,5 @@ COPY docker/postgres/002-seed.sql \
   /docker-entrypoint-initdb.d/004-seed.sql
 COPY prisma/migrations/20261218160000_add_release_notes/migration.sql \
   /docker-entrypoint-initdb.d/005-release-notes.sql
+COPY prisma/migrations/20261223120000_release_mail/migration.sql \
+  /docker-entrypoint-initdb.d/006-release-mail.sql

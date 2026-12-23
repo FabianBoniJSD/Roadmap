@@ -1,7 +1,7 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { FiArrowUpRight, FiEdit3, FiPlus } from 'react-icons/fi';
+import { FiArrowUpRight, FiEdit3, FiMail, FiPlus, FiRefreshCw } from 'react-icons/fi';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import JSDoITLoader from '@/components/JSDoITLoader';
@@ -14,6 +14,24 @@ import styles from '@/components/ReleaseNotes.module.css';
 import { forceServerSideRendering } from '@/utils/serverRendering';
 
 export const getServerSideProps = forceServerSideRendering;
+
+function deliveryStatus({ mail }: EditorialEntry) {
+  if (!mail.total) return 'Keine Empfänger beim Veröffentlichen';
+  const status = [mail.sent + ' von ' + mail.total + ' an den Mailserver übergeben'];
+  if (mail.pending) status.push(mail.pending + ' ausstehend');
+  if (mail.retryAt) {
+    const time = new Date(mail.retryAt).toLocaleTimeString('de-CH', {
+      timeZone: 'Europe/Zurich',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    status.push('Nächster Versuch ab ' + time + ' Uhr');
+  }
+  if (mail.failed) status.push(mail.failed + ' fehlgeschlagen');
+  if (mail.uncertain) status.push(mail.uncertain + ' ohne Bestätigung');
+  if (mail.cancelled) status.push(mail.cancelled + ' gestoppt');
+  return status.join(' · ');
+}
 
 export default function ManageReleases() {
   const [entries, setEntries] = useState<EditorialEntry[] | null>(null);
@@ -53,6 +71,36 @@ export default function ManageReleases() {
     };
   }, [attempt]);
 
+  const pending = entries?.some((entry) => entry.mail?.pending > 0);
+  useEffect(() => {
+    if (!pending || target) return;
+    const request = new AbortController();
+    let timer: number;
+    async function poll() {
+      try {
+        const response = await fetch(prefixBasePath('/api/admin/release-notes'), {
+          signal: request.signal,
+        });
+        if (response.status === 401 || response.status === 403) {
+          setAttempt((n) => n + 1);
+          return;
+        }
+        if (response.ok) {
+          const data = await response.json();
+          if (!request.signal.aborted) setEntries(data.items);
+        }
+      } catch {
+        // Preserve the last status while the connection is interrupted.
+      }
+      if (!request.signal.aborted) timer = window.setTimeout(poll, 10000);
+    }
+    timer = window.setTimeout(poll, 3500);
+    return () => {
+      request.abort();
+      window.clearTimeout(timer);
+    };
+  }, [pending, target]);
+
   const edit = (selection: EditTarget) => {
     setTarget(selection);
     setMessage('');
@@ -90,6 +138,21 @@ export default function ManageReleases() {
                 )}
                 {item.version && ' · Version ' + item.version}
               </p>
+              {item.mail && (
+                <p className={styles.delivery}>
+                  <FiMail aria-label="E-Mail-Versand" />
+                  <span>{deliveryStatus(item)}</span>
+                  {live && item.mail.failed > 0 && !item.mail.pending && (
+                    <button
+                      type="button"
+                      className="plain-action"
+                      onClick={() => edit({ action: 'retry-mail', item })}
+                    >
+                      <FiRefreshCw aria-hidden="true" /> Fehlgeschlagene erneut senden
+                    </button>
+                  )}
+                </p>
+              )}
             </div>
             <div className={styles.actions}>
               <button
@@ -125,7 +188,10 @@ export default function ManageReleases() {
         <header className={styles.header}>
           <div>
             <h1>Updates verwalten</h1>
-            <p>Veröffentlichte Einträge sind in allen Instanzen sichtbar.</p>
+            <p>
+              Updates erscheinen in allen Instanzen. Bei der ersten Veröffentlichung informieren wir
+              die Nutzer per E-Mail.
+            </p>
           </div>
           <div className={styles.actions}>
             <Link href="/release-notes" className="plain-action">

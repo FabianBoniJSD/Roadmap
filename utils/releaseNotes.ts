@@ -13,7 +13,28 @@ export type ReleaseDetails = {
 } & Record<ReleaseGroup, string[]>;
 
 export type ReleaseEntry = ReleaseDetails & { id: number; publishedAt: string | null };
-export type EditorialEntry = ReleaseEntry & { revision: number };
+export type ReleaseMailSummary = {
+  total: number;
+  sent: number;
+  pending: number;
+  retryAt: string | null;
+  failed: number;
+  uncertain: number;
+  cancelled: number;
+};
+export type ReleaseMailPreview = {
+  enabled: boolean;
+  from: string | null;
+  count: number;
+  unresolved: number;
+  subject: string;
+  html: string;
+};
+export type EditorialEntry = ReleaseEntry & {
+  revision: number;
+  firstPublishedAt: string | null;
+  mail: ReleaseMailSummary | null;
+};
 export type ReleaseSummary = { readerKey: string; latest: string | null };
 export type ReleaseFeed = ReleaseSummary & { items: ReleaseEntry[]; canManage: boolean };
 
