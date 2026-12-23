@@ -5,11 +5,19 @@ export const releaseGroups = [
 ] as const;
 
 export type ReleaseGroup = (typeof releaseGroups)[number]['key'];
+// Versioned in the original delivery snapshot. Never accept a URL from the editor.
+export const roadmapFilm = {
+  id: 'roadmap-2026',
+  title: 'Die neue Roadmap',
+  duration: '1 Min.',
+} as const;
+
 export type ReleaseDetails = {
   title: string;
   version: string | null;
   // Calendar date of the rollout, independent of the editorial publication time.
   releasedOn: string | null;
+  mailFilm?: typeof roadmapFilm.id;
 } & Record<ReleaseGroup, string[]>;
 
 export type ReleaseEntry = ReleaseDetails & { id: number; publishedAt: string | null };
@@ -101,6 +109,10 @@ export function validateRelease(
     changed: [],
     fixed: [],
   };
+  if (value.mailFilm !== undefined && value.mailFilm !== roadmapFilm.id) {
+    return { error: 'Wähle den verfügbaren Roadmap-Film aus.' };
+  }
+  if (publish && value.mailFilm === roadmapFilm.id) data.mailFilm = roadmapFilm.id;
   for (const { key, label } of releaseGroups) {
     const lines = value[key];
     if (!Array.isArray(lines) || lines.length > releaseLimits.group) {

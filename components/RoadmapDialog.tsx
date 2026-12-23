@@ -6,10 +6,11 @@ type Props = {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  className?: string;
   onClose: () => void;
 };
 
-export default function RoadmapDialog({ title, children, footer, onClose }: Props) {
+export default function RoadmapDialog({ title, children, footer, onClose, className }: Props) {
   const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -28,8 +29,10 @@ export default function RoadmapDialog({ title, children, footer, onClose }: Prop
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className={styles.dialog}
+      className={[styles.dialog, className].filter(Boolean).join(' ')}
       onCancel={(event) => {
+        // Escape in a nested player must not close its parent editor.
+        if (event.target !== event.currentTarget) return;
         // Let the parent keep the dialog open while saving or confirming unsaved changes.
         event.preventDefault();
         onClose();

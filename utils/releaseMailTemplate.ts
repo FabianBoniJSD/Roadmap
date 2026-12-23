@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   formatReleaseDate,
   releaseGroups,
+  roadmapFilm,
   type ReleaseDetails,
   type ReleaseGroup,
 } from './releaseNotes';
@@ -33,11 +34,18 @@ function inlineImage(filename: string, contentType: string) {
 }
 
 let images: ReturnType<typeof inlineImage>[] | undefined;
-export function releaseMailImages() {
-  return (images ??= [
-    inlineImage('mark.png', 'image/png'),
-    inlineImage('orbit.jpg', 'image/jpeg'),
-  ]);
+let filmImage: ReturnType<typeof inlineImage> | undefined;
+export function releaseMailImages(withFilm = false) {
+  images ??= [inlineImage('mark.png', 'image/png'), inlineImage('orbit.jpg', 'image/jpeg')];
+  if (!withFilm) return images;
+  filmImage ??= inlineImage(roadmapFilm.id + '.gif', 'image/gif');
+  return [...images, filmImage];
+}
+
+function filmLink(updateLink: string) {
+  const url = new URL(updateLink);
+  url.searchParams.set('film', roadmapFilm.id);
+  return url.href;
 }
 
 // Table layout and inline styles are intentional for desktop Outlook. Keep
@@ -49,11 +57,28 @@ export function renderReleaseMail(
   givenName?: string | null
 ) {
   const greeting = givenName ? 'Hallo ' + givenName : 'Hallo';
-  const [logo, orbit] = releaseMailImages().map((image) =>
+  const [logo, orbit, film] = releaseMailImages(entry.mailFilm === roadmapFilm.id).map((image) =>
     preview
       ? 'data:' + image.contentType + ';base64,' + image.content.toString('base64')
       : 'cid:' + image.cid
   );
+  const movieUrl = film && !preview ? filmLink(href) : '#';
+  const movieLabel = 'Film ansehen · ' + roadmapFilm.duration;
+  // The animated poster plays once and has a complete first frame for static clients.
+  // Leave a separate text link available when inline images are disabled.
+  const movie = film
+    ? `
+  <table ${table} width="100%" style="width:100%;table-layout:fixed">
+    <tr><td style="padding:0 0 9px">
+      <a href="${escape(movieUrl)}" style="display:block;text-decoration:none;${preview ? 'pointer-events:none;' : ''}">
+        <img src="${film}" width="532" alt="Die neue Roadmap – Produktfilm öffnen" style="display:block;border:0;width:100%;max-width:532px;height:auto;border-radius:18px">
+      </a>
+    </td></tr>
+    <tr><td align="left" style="padding:0 0 25px">
+      <a class="ink" href="${escape(movieUrl)}" style="font-size:15px;line-height:22px;font-weight:600;color:#111111;text-decoration:underline;${preview ? 'pointer-events:none;' : ''}">${movieLabel} &nbsp; &#8599;</a>
+    </td></tr>
+  </table>`
+    : '';
   const title = escape(entry.title);
   const version = entry.version ? 'Version ' + entry.version : '';
   const date = formatReleaseDate(entry.releasedOn);
@@ -68,6 +93,7 @@ export function renderReleaseMail(
     entry.title,
     greeting,
     intro,
+    ...(film ? [roadmapFilm.title + ' – ' + movieLabel + '\n' + movieUrl] : []),
     ...groups.map(({ key, label }) => [label, ...entry[key].map((line) => '• ' + line)].join('\n')),
     'Update in der Roadmap öffnen\n' + href,
     'Herzliche Grüsse\nDein Roadmap-Team',
@@ -153,7 +179,7 @@ table {border-spacing:0;mso-table-lspace:0pt;mso-table-rspace:0pt}
 <tr><td align="left" bgcolor="#ffffff" class="paper pad" style="padding:31px 34px 34px;border-radius:0 0 26px 26px;background-color:#ffffff">
   <p class="ink" style="font-size:18px;line-height:24px;color:#111111;font-weight:600;margin:0 0 6px;overflow-wrap:anywhere">${escape(greeting)}</p>
   <p class="copy" style="font-size:15px;line-height:23px;color:#343434;margin:0 0 26px">${intro}</p>
-  <table ${table} width="100%" style="table-layout:fixed;width:100%">${sections}</table>
+  ${movie}<table ${table} width="100%" style="table-layout:fixed;width:100%">${sections}</table>
   <table ${table} style="margin-top:28px"><tr><td bgcolor="#121212" class="action" style="border-radius:30px;mso-padding-alt:14px 22px">
     <a href="${escape(href)}" class="action" style="background-color:#121212;border-radius:30px;display:inline-block;font-size:15px;line-height:20px;font-weight:600;text-decoration:none;color:#ffffff;padding:14px 22px;${preview ? 'pointer-events:none;' : ''}">Update öffnen &nbsp; &#8599;</a>
   </td></tr></table>
@@ -177,6 +203,8 @@ export function releaseMessage(
     to: recipient,
     envelope: { from, to: [recipient] },
     ...renderReleaseMail(entry, href, false, givenName),
-    attachments: releaseMailImages().map((image) => ({ ...image })),
+    attachments: releaseMailImages(entry.mailFilm === roadmapFilm.id).map((image) => ({
+      ...image,
+    })),
   };
 }

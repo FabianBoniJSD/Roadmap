@@ -15,6 +15,7 @@ import {
   releaseMessage,
 } from '../../utils/releaseMailTemplate';
 import { deliveryFailure } from '../../utils/releaseMailTransport';
+import { roadmapFilm, validateRelease, type ReleaseDetails } from '../../utils/releaseNotes';
 
 const release = {
   title: 'Änderungen <b>im Überblick</b>',
@@ -182,6 +183,64 @@ test('the generated MIME message contains only the individual recipient and two 
   assert.equal(mime.match(/Content-Disposition: inline/gi)?.length, 2);
   for (const image of releaseMailImages())
     assert.ok(mime.includes('Content-ID: <' + image.cid + '>'));
+});
+
+test('the film is opt-in at publication and a retry reproduces the immutable mail selection', () => {
+  const enabled = {
+    ...release,
+    mailFilm: roadmapFilm.id,
+    videoUrl: 'https://example.invalid/fake',
+  };
+  const snapshot = validateRelease(enabled, true, '2026-12-24');
+  assert.ok('data' in snapshot);
+  assert.deepEqual(snapshot.data, { ...release, mailFilm: roadmapFilm.id });
+  assert.deepEqual(validateRelease(enabled, false), { data: release });
+  for (const mailFilm of [
+    true,
+    'https://example.invalid/other.mp4',
+    '../upload',
+    { id: roadmapFilm.id },
+  ]) {
+    assert.ok('error' in validateRelease({ ...release, mailFilm }, true, '2026-12-24'));
+  }
+  const retry = validateRelease(JSON.parse(JSON.stringify(snapshot.data)), true, '9999-12-31');
+  assert.deepEqual(retry, snapshot);
+  const sample = renderReleaseMail(snapshot.data, '#', true, 'Anna');
+  assert.match(sample.html, /data:image\/gif;base64,R0lGOD/);
+  assert.doesNotMatch(sample.html, /src="cid:|https?:\/\/|<video|<script|<iframe/i);
+  for (const body of [sample.text, sample.html]) assert.match(body, /Film ansehen/);
+  const ordinary = renderReleaseMail(release, url);
+  assert.doesNotMatch(ordinary.html + ordinary.text, /Film ansehen|roadmap-2026|image\/gif/);
+});
+
+test('the preview is inline and the full film opens on the trusted release page, retaining its base path and update', async () => {
+  const entry: ReleaseDetails = { ...release, mailFilm: roadmapFilm.id };
+  const delivery = {
+    href: url,
+    from: 'no-reply-roadmap@jsd.bs.ch',
+    recipient: 'person@example.invalid',
+    givenName: 'Anna',
+  };
+  const message = releaseMessage(entry, delivery);
+  const film = url + '&film=' + roadmapFilm.id;
+  assert.ok(message.text.includes(film));
+  assert.equal(message.html.split(film.replace('&', '&amp;')).length - 1, 2);
+  assert.ok(message.html.includes('href="' + url + '"'));
+  assert.match(message.html, /src="cid:roadmap-2026\.gif@roadmap\.jsd"/);
+  assert.doesNotMatch(message.html, /<script|<iframe|<video|src="https?:|data:image/i);
+  assert.equal(message.attachments.length, 3);
+  const image = message.attachments[2];
+  assert.equal(image.contentType, 'image/gif');
+  assert.equal(image.contentDisposition, 'inline');
+  assert.equal(image.content.subarray(0, 6).toString(), 'GIF89a');
+  assert.ok(image.content.byteLength < 300 * 1024);
+  const transport = createTransport({ streamTransport: true, buffer: true });
+  const result = await transport.sendMail(message);
+  const mime = result.message.toString();
+  assert.match(mime, /Content-ID: <roadmap-2026\.gif@roadmap\.jsd>/i);
+  assert.match(mime, /Content-Type: image\/gif/);
+  assert.doesNotMatch(mime, /Content-Type: video|Content-Disposition: attachment/i);
+  assert.equal(releaseMessage(release, delivery).attachments.length, 2);
 });
 
 test('a lost SMTP acknowledgement does not cause duplicate delivery', () => {

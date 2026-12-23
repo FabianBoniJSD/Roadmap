@@ -457,6 +457,120 @@ button.danger {
   color: var(--ds-text-muted);
 }
 
+.filmOption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--ds-border-default);
+}
+
+.filmOption label,
+.filmOption button {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  cursor: pointer;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.filmOption button {
+  font-size: 13px;
+  color: var(--ds-text-muted);
+}
+
+.filmOption button:hover,
+.filmMeta a:hover {
+  color: var(--ds-text-strong);
+  text-decoration: underline;
+}
+
+.filmOption svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.filmOption input {
+  flex: none;
+  appearance: none;
+  cursor: pointer;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  background: var(--ds-border-strong);
+  border-radius: var(--ds-radius-pill);
+}
+
+.filmOption input::before {
+  display: block;
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ds-bg-elevated-strong);
+}
+
+.filmOption input:checked {
+  background: var(--ds-text-strong);
+}
+
+.filmOption input:checked::before {
+  transform: translateX(14px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .filmOption input::before {
+    transition: transform var(--ds-duration-fast) var(--ds-ease-out);
+  }
+}
+
+@media (forced-colors: active) {
+  .filmOption input {
+    appearance: auto;
+  }
+  .filmOption input::before {
+    display: none;
+  }
+}
+
+dialog.filmDialog {
+  width: min(1090px, calc(100vw - 24px));
+}
+
+.filmDialog video {
+  display: block;
+  width: 100%;
+  max-height: max(160px, calc(100dvh - 230px));
+  aspect-ratio: 16 / 9;
+  border-radius: var(--ds-radius-sm);
+  background: black;
+}
+
+.filmMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 12px;
+  color: var(--ds-text-muted);
+  font-size: 13px;
+}
+
+.filmMeta a {
+  color: var(--ds-text-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding-block: 8px;
+}
+
 .mailPreview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

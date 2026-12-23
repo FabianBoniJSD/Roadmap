@@ -117,7 +117,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse<Response>) {
     ) {
       return res.status(400).json({ error: 'Ungültige Anfragekennung.' });
     }
-    const { releasedOn, ...fields } = validated.data;
+    // The film is chosen in the send preview, independently of the public release text.
+    const { releasedOn, mailFilm, ...fields } = validated.data;
     const publish = intent === 'publish';
     const [item] = await prisma.$transaction(async (tx) => {
       const previous =
@@ -135,7 +136,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse<Response>) {
         releasedOn: releasedOn ? new Date(releasedOn + 'T00:00:00Z') : null,
         ...(publish ? { publishedAt: now } : {}),
         ...(first ? { firstPublishedAt: now } : {}),
-        ...(send ? { mailSnapshot: { ...validated.data } } : {}),
+        ...(send ? { mailSnapshot: { ...fields, releasedOn, ...(mailFilm && { mailFilm }) } } : {}),
       };
       const row = create
         ? await tx.releaseNote.create({ data: { ...data, creationKey } })

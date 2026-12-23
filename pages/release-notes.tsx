@@ -8,10 +8,11 @@ import SiteFooter from '@/components/SiteFooter';
 import SignInPanel from '@/components/SignInPanel';
 import JSDoITLoader from '@/components/JSDoITLoader';
 import ReleaseArticle from '@/components/ReleaseArticle';
+import ReleaseFilmDialog from '@/components/ReleaseFilmDialog';
 import { lastVisit, markVisited } from '@/components/useNewRelease';
 import { ADMIN_SESSION_CHANGED_EVENT, buildInstanceAwareUrl } from '@/utils/auth';
 import { prefixBasePath } from '@/utils/nextBasePath';
-import { matchesRelease, type ReleaseFeed } from '@/utils/releaseNotes';
+import { matchesRelease, roadmapFilm, type ReleaseFeed } from '@/utils/releaseNotes';
 import access from '@/components/Access.module.css';
 import styles from '@/components/ReleaseNotes.module.css';
 import { forceServerSideRendering } from '@/utils/serverRendering';
@@ -94,6 +95,18 @@ export default function ReleaseNotesPage() {
         <title>Was ist neu? | JSDoIT Roadmap</title>
       </Head>
       <SiteHeader activeRoute="releases" />
+      {feed && router.query.film === roadmapFilm.id && (
+        <ReleaseFilmDialog
+          onClose={() => {
+            const query = { ...router.query };
+            delete query.film;
+            void router.replace({ pathname: router.pathname, query }, undefined, {
+              shallow: true,
+              scroll: false,
+            });
+          }}
+        />
+      )}
       {login !== null ? (
         <main className={access.main}>
           <SignInPanel

@@ -1,10 +1,11 @@
 import { useNavigationGuard } from './admin/useUnsavedChanges';
-import { useEffect, useRef, useState } from 'react';
-import { FiArrowLeft, FiEye, FiMail, FiMonitor } from 'react-icons/fi';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FiArrowLeft, FiEye, FiMail, FiMonitor, FiPlayCircle } from 'react-icons/fi';
 import { prefixBasePath } from '@/utils/nextBasePath';
 import {
   releaseGroups,
   releaseLimits,
+  roadmapFilm,
   validateRelease,
   type EditorialEntry,
   type ReleaseDetails,
@@ -12,6 +13,7 @@ import {
 } from '@/utils/releaseNotes';
 import RoadmapDialog from './RoadmapDialog';
 import ReleaseArticle from './ReleaseArticle';
+import ReleaseFilmDialog from './ReleaseFilmDialog';
 import styles from './ReleaseNotes.module.css';
 
 export type EditTarget =
@@ -42,7 +44,13 @@ type Props = {
 export default function ReleaseEditor({ target, onDismiss, onSaved }: Props) {
   const { item, action } = target;
   const [fields, setFields] = useState(() => initialFields(item));
-  const [preview, setPreview] = useState<ReleaseDetails | null>(null);
+  const [article, setArticle] = useState<ReleaseDetails | null>(null);
+  const [includeFilm, setIncludeFilm] = useState(false);
+  const [watchFilm, setWatchFilm] = useState(false);
+  const preview = useMemo(
+    () => (article && includeFilm ? { ...article, mailFilm: roadmapFilm.id } : article),
+    [article, includeFilm]
+  );
   const [mail, setMail] = useState<ReleaseMailPreview | null>(null);
   const [showMail, setShowMail] = useState(false);
   const creationKey = useRef<string>();
@@ -161,7 +169,7 @@ export default function ReleaseEditor({ target, onDismiss, onSaved }: Props) {
       return;
     }
     setError('');
-    if (publish) setPreview(result.data);
+    if (publish) setArticle(result.data);
     else void submit('save', result.data);
   };
 
@@ -205,7 +213,7 @@ export default function ReleaseEditor({ target, onDismiss, onSaved }: Props) {
               className={`plain-action ${styles.previewBack}`}
               aria-label="Bearbeiten"
               onClick={() => {
-                setPreview(null);
+                setArticle(null);
                 setMail(null);
                 setShowMail(false);
                 setError('');
@@ -308,6 +316,28 @@ export default function ReleaseEditor({ target, onDismiss, onSaved }: Props) {
                   </span>
                 )}
               </p>
+              <div className={styles.filmOption}>
+                <label>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={includeFilm}
+                    disabled={saving}
+                    onChange={(event) => {
+                      setError('');
+                      setMail(null);
+                      setIncludeFilm(event.target.checked);
+                      setShowMail(true);
+                    }}
+                  />
+                  Film in die E-Mail einbetten
+                </label>
+                <button type="button" onClick={() => setWatchFilm(true)} disabled={saving}>
+                  <FiPlayCircle aria-hidden="true" />
+                  {roadmapFilm.title} · {roadmapFilm.duration}
+                </button>
+              </div>
+              {watchFilm && <ReleaseFilmDialog onClose={() => setWatchFilm(false)} />}
             </>
           ) : (
             <p>
@@ -316,13 +346,15 @@ export default function ReleaseEditor({ target, onDismiss, onSaved }: Props) {
                 : 'Dieses Update war bereits veröffentlicht. Es wird keine weitere E-Mail verschickt.'}
             </p>
           )}
-          {showMail && mail ? (
-            <div className={styles.mailPreview}>
-              {mail.from && <span>Von {mail.from}</span>}
-              <strong>{mail.subject}</strong>
-              <span>«Anna» ist ein Beispiel. Ohne Vornamen steht hier «Hallo».</span>
-              <iframe title="E-Mail-Vorschau" sandbox="" srcDoc={mail.html} />
-            </div>
+          {showMail ? (
+            mail && (
+              <div className={styles.mailPreview}>
+                {mail.from && <span>Von {mail.from}</span>}
+                <strong>{mail.subject}</strong>
+                <span>«Anna» ist ein Beispiel. Ohne Vornamen steht hier «Hallo».</span>
+                <iframe title="E-Mail-Vorschau" sandbox="" srcDoc={mail.html} />
+              </div>
+            )
           ) : (
             <ReleaseArticle entry={preview} />
           )}
